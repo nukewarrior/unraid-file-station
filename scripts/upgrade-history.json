@@ -1,0 +1,45 @@
+{
+  "1": {
+    "package": "84a3b43446a3e29555218de86dc18630219c4379732ae22c4288ce86f1817d42",
+    "version": "2026.12.17-beta.1",
+    "assets": {
+      "README.md": "cd2ace20faefc64b525129ab81de10f816d315793f25fc2047ceac693f1bcca8",
+      "station.css": "48db929ac8f78aa98b0a1107ee7946e928f848fd98768f35ced99dabffc56a98",
+      "station.js": "dc1dab3bc6502fc5ef521d376449cabfd105a3744bc2c3ab4e9732c19ef82e2c",
+      "UFSFileStation.page": "7e465760e08763076cdbefdc23d315e5a5ff11991924640edfe6d2347ef3d0de"
+    }
+  },
+  "2": {
+    "package": "d1aad0722a0881c090014721e43f3ee6f941b3ed0c92413ecacc26368ac612ee",
+    "version": "2026.12.17-beta.2",
+    "assets": {
+      "README.md": "f466ebef90ee6557676a9e1530a1c221639b28d1b39bfb3120c69c8714f58828",
+      "beta2/station.css": "48db929ac8f78aa98b0a1107ee7946e928f848fd98768f35ced99dabffc56a98",
+      "beta2/station.js": "d1d94ef66541a008f3f89c0e4b710c103a476a5a210a4abe382c2a61bb110495",
+      "beta2/scope.php": "cb6e65412fa0d7e2d8397030292aac0279371d39e707709dc46e30d8574a8797",
+      "UFSFileStation.page": "4d37e95d473620a37796245908bdfa572823a0903b8c136f79705707ecfd07b1"
+    }
+  },
+  "3": {
+    "package": "e998581617ef9ac0c470e3bb3b2ca8425170525d2f775a42f4bed1bea9e76d0e",
+    "version": "2026.12.17-beta.3",
+    "assets": {
+      "README.md": "eb5bf9527cefeaa95a0bb0bba84f9c717f136075630753fc65416e33357fb245",
+      "beta3/station.css": "48db929ac8f78aa98b0a1107ee7946e928f848fd98768f35ced99dabffc56a98",
+      "beta3/station.js": "5c760d11c69d712d68ca20b381267aca18669c7fd7acd83e7996af0c9f907b08",
+      "beta3/scope.php": "e3633172e89537130d45b7fb4ad03af898496aa681385bba1dadc584e3d26a7f",
+      "UFSFileStation.page": "4da5106404c92746dbcd2bd61ae5e0d201e7a6070dba373cb6b29da0e32193cc"
+    }
+  },
+  "4": {
+    "package": "0f802a4437afb5f2775d26746fe0bfcbb63998db783044376ea3891ef488d000",
+    "version": "2026.12.17-beta.4",
+    "assets": {
+      "README.md": "fde6a1875679c4a7f39fa9f21becb6e402cb769d1ea8513a7561e0993f6e543d",
+      "beta4/station.css": "48db929ac8f78aa98b0a1107ee7946e928f848fd98768f35ced99dabffc56a98",
+      "beta4/station.js": "0dcf7fcf3de93a8959891019b1b180ffbe374e991b5c6031c4c4e502169f9d88",
+      "beta4/scope.php": "6917e5ca238abed390d564b9f8dd2e8eacd8a37753fbedc25dc44309509c73b6",
+      "UFSFileStation.page": "1575ad4827d438730ef3b967cc3b02e71d8494706ada0d8400f52fb88c1e2335"
+    }
+  }
+}

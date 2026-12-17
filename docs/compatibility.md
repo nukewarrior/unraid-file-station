@@ -1,4 +1,4 @@
-# Beta 4 原生能力对照与验证边界
+# Beta 5 原生能力对照与验证边界
 
 [安装与撤回](installation.md) · [上游证据与目标](requirements.md) · [复现方法](../tests/README.md)
 
@@ -9,7 +9,7 @@
 - 定位：带至真实目录或选区；后续操作使用系统原生界面。**不能把定位或保留退路当作工作区原生等价。**
 - 证据中的英文名均为 [浏览器测试](../tests/browser.py) 的用例方法，另见 [模型断言](../tests/model.cjs) 和 [宿主夹具](../tests/host.py)。
 
-| 编号 | Beta 4 交付与验证 | 保留边界 |
+| 编号 | Beta 5 交付与验证 | 保留边界 |
 | --- | --- | --- |
 | F01 | 工作区：7.4.1 PageBuilder 生成「工具 → File Station」入口，原生菜单保留。见 smoke、host。 | 不是替换每个 Browse 链接；宿主其他来源与 Done 返回由原生保留。 |
 | F02 | 工作区：从当前 Unraid 用户共享状态与 `/mnt/user` 实际目录交集生成侧栏和主页；没有 `/mnt` 聚合浏览。见 scope_ui、read_views、scope_tests。 | 其他挂载、启动盘和未登记/不可验证目录不开放。 |
@@ -57,3 +57,7 @@
 
 - [页面注册与状态](https://github.com/unraid/webgui/blob/6ed056248a1ffa5d99f1bf4339aab43d50bddd68/emhttp/plugins/dynamix/template.php) · [原生目录和位置](https://github.com/unraid/webgui/blob/6ed056248a1ffa5d99f1bf4339aab43d50bddd68/emhttp/plugins/dynamix/include/Browse.php) · [原生表单](https://github.com/unraid/webgui/blob/6ed056248a1ffa5d99f1bf4339aab43d50bddd68/emhttp/plugins/dynamix/Browse.page#L1002-L1289)
 - [CSRF 验证](https://github.com/unraid/webgui/blob/6ed056248a1ffa5d99f1bf4339aab43d50bddd68/emhttp/plugins/dynamix/include/local_prepend.php) · [Control 读写分支](https://github.com/unraid/webgui/blob/6ed056248a1ffa5d99f1bf4339aab43d50bddd68/emhttp/plugins/dynamix/include/Control.php) · [原生文件队列推进](https://github.com/unraid/webgui/blob/6ed056248a1ffa5d99f1bf4339aab43d50bddd68/emhttp/plugins/dynamix/BrowseButton.page#L412-L462) · [原生文件执行器](https://github.com/unraid/webgui/blob/6ed056248a1ffa5d99f1bf4339aab43d50bddd68/emhttp/plugins/dynamix/nchan/file_manager)
+
+## Beta 5 安装验证
+
+单一标准名覆盖、已知双登记合并、连续两个测试后继版本、拒绝外来改动和回退由 tests/upgrade_matrix.py 运行真实 7.4.1 管理器核验。原生安装表单验证见 tests/install_form.py。文件区界面和原生操作边界不变。

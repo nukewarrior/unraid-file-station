@@ -4,7 +4,7 @@
 declare(strict_types=1);
 
 const UFS_ROOT = '/mnt/user';
-const UFS_GATE = '/plugins/unraid-file-station/beta4/scope.php';
+const UFS_GATE = '/plugins/unraid-file-station/__ASSETS__/scope.php';
 
 function ufs_reply(int $status, array $body): void {
     http_response_code($status);

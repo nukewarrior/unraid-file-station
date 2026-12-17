@@ -22,12 +22,12 @@ def test():
         assert root.get('launch')=='Tools/UFSFileStation' and root.get('min')==root.get('max')=='7.4.1'
         assert not root.get('pluginURL') and not root.findall('.//URL')
         payload=build.files()
-        assert list(payload)==['README.md','beta4/station.css','beta4/station.js','beta4/scope.php','UFSFileStation.page']
+        assert list(payload)==['README.md','beta5/station.css','beta5/station.js','beta5/scope.php','UFSFileStation.page']
         assert len(root.findall('FILE'))==2 and root.findall('FILE')[1].get('Method')=='remove'
         script=root.findtext('FILE/INLINE')
         for i,(name,asset) in enumerate(payload.items(),1):
-            pre=f'''cat > "$stage/{name}" <<'UFS_FILE_BETA2_{i}'\n'''
-            assert script.split(pre,1)[1].split(f'UFS_FILE_BETA2_{i}\n',1)[0]==asset
+            pre=f'''cat > "$stage/{name}" <<'UFS_ASSET_{i}'\n'''
+            assert script.split(pre,1)[1].split(f'UFS_ASSET_{i}\n',1)[0]==asset
             assert build.sha(asset)+'  '+name in script
             (tmp/Path(name).name).write_text(asset)
         for node in root.findall('FILE'):
@@ -43,7 +43,7 @@ def test():
                 assert 'curl' not in script and 'wget' not in script and 'rm -r' not in script
                 subprocess.run(['sh','-n'],input=script.encode(),check=True)
         page=payload['UFSFileStation.page']
-        js=payload['beta4/station.js']
+        js=payload['beta5/station.js']
         assert page.startswith('Menu="WebGui"') and not re.search(r'(?im)^nchan=',page)
         assert 'UFSFileStation' not in js and 'document.cookie' not in js
         assert not any(s in js for s in ['new WebSocket','new EventSource','new NchanSubscriber','new Function(',

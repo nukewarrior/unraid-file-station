@@ -1,0 +1,190 @@
+set -eu
+umask 022
+dir=@@INSTALL@@
+registration=@@REGISTRATION@@
+persisted=@@PERSISTED@@
+self_hash=@@SELF@@
+fail() { printf '%s\n' "File Station: $1"; exit 1; }
+absent() { [ ! -e "$1" ] && [ ! -L "$1" ]; }
+regular() { [ -f "$1" ] && [ ! -L "$1" ]; }
+registered() {
+  [ -L "$1" ] && [ "$(readlink -- "$1")" = "$2" ] && regular "$2"
+}
+digest() { sha256sum < "$1" | cut -d' ' -f1; }
+self_package() {
+  regular "$1" && [ "$(sed "s/^self_hash=$self_hash\$/self_hash=@@ZERO@@/" "$1" | sha256sum | cut -d' ' -f1)" = "$self_hash" ]
+}
+identify() {
+  case "$(digest "$1")" in
+@@IDENTIFY@@
+    *) return 1;;
+  esac
+}
+old_paths() {
+  case "$1" in
+@@PATHS@@
+    clean) :;;
+    *) return 1;;
+  esac
+}
+verify_runtime() {
+  case "$1" in
+@@VERIFY@@
+    *) return 1;;
+  esac
+}
+# Stock 7.4.1 registers the input basename, ignoring PLUGIN.name for identity.
+# A rejected noncanonical input never creates a second registry entry.
+case "${0##*/}" in inline1-unraid-file-station.sh) ;; *)
+  fail 'Noncanonical source name; no second plugin installed. Use the supplied fixed-name file from an empty download folder.';; esac
+for parent in "${persisted%/*}" "${registration%/*}" "${dir%/*}"; do
+  [ -d "$parent" ] && [ ! -L "$parent" ] || fail 'Unexpected registration or runtime directory.'
+done
+if ! absent "$dir"; then
+  [ -d "$dir" ] && [ ! -L "$dir" ] || fail 'Unexpected runtime location.'
+fi
+# Do not silently reintroduce an old/second registration on the next boot.
+for p in "${persisted%/*}-nextboot"/unraid-file-station*.plg; do
+  absent "$p" || fail 'Found a staged next-boot registration; no changes made.'
+done
+alias_name=''
+for p in "${registration%/*}"/unraid-file-station*.plg "${persisted%/*}"/unraid-file-station*.plg; do
+  if absent "$p"; then continue; fi
+  n=${p##*/}
+  if [ "$n" = unraid-file-station.plg ]; then continue; fi
+  printf '%s\n' "$n" | grep -Eq '^unraid-file-station(-[0-9]+| ?\([0-9]+\))\.plg$' || fail 'Unexpected plugin registration; no changes made.'
+  [ -z "$alias_name" ] || [ "$alias_name" = "$n" ] || fail 'Multiple unknown aliases; no changes made.'
+  alias_name=$n
+done
+canonical=clean
+if ! absent "$registration"; then
+  registered "$registration" "$persisted" || fail 'Unrecognized canonical registration.'
+  canonical=$(identify "$persisted") || fail 'Unrecognized previous package; no changes made.'
+elif ! absent "$persisted"; then
+  self_package "$persisted" || fail 'Unrecognized boot package without live registration.'
+fi
+runtime=$canonical
+alias_boot=''
+alias_log=''
+if [ -n "$alias_name" ]; then
+  alias_boot="${persisted%/*}/$alias_name"
+  alias_log="${registration%/*}/$alias_name"
+  registered "$alias_log" "$alias_boot" || fail 'Incomplete numbered registration; no changes made.'
+  numbered=$(identify "$alias_boot") || fail 'Unrecognized numbered package; no changes made.'
+  if [ "$canonical" = clean ]; then
+    absent "$persisted" || fail 'Inconsistent canonical and numbered boot packages.'
+  elif [ "$canonical:$numbered:$alias_name" != '1:2:unraid-file-station-2.plg' ]; then
+    fail 'Unrecognized mixed history; no changes made.'
+  fi
+  runtime=$numbered
+fi
+for stagepath in "$dir/.incoming" "$dir"/.beta*-incoming.* "$dir"/.upgrade-incoming.*; do
+  absent "$stagepath" || fail 'Incomplete earlier transaction; no changes made.'
+done
+absent "$dir/@@ASSETS@@" || fail 'Refusing to overwrite existing new-version assets.'
+old=$(old_paths "$runtime")
+for item in @@ALLPATHS@@; do
+  case " $old " in *" $item "*) ;; *)
+    absent "$dir/$item" || fail 'Refusing to overwrite unrecognized assets.';;
+  esac
+done
+if [ "$runtime" != clean ]; then
+  for item in $old; do
+    regular "$dir/$item" || fail 'Refusing to overwrite missing or modified previous assets.'
+    case "$item" in */*) [ ! -L "$dir/${item%/*}" ] || fail 'Unexpected asset directory link.';; esac
+  done
+  (cd "$dir" && verify_runtime "$runtime") || fail 'Refusing to overwrite modified previous assets.'
+fi
+[ -d "$dir" ] || mkdir -m 0755 "$dir"
+stage=$(mktemp -d "$dir/.upgrade-incoming.XXXXXX")
+activated=no
+assets_moved=no
+changing=no
+retiring=no
+backup=''
+new='@@NEWPATHS@@'
+finish() {
+  status=$?
+  trap - EXIT HUP INT TERM
+  set +e
+  restored=yes
+  if [ "$activated" != yes ]; then
+    if [ "$retiring" = yes ]; then
+      if absent "$alias_boot" && regular "$backup/retired.plg"; then
+        mv -nT -- "$backup/retired.plg" "$alias_boot" || restored=no
+      fi
+      if absent "$alias_log" && regular "$alias_boot"; then
+        ln -s -- "$alias_boot" "$alias_log" || restored=no
+      fi
+      registered "$alias_log" "$alias_boot" || restored=no
+    fi
+    if [ "$changing" = yes ]; then
+      if [ "$runtime" != clean ]; then
+        for item in $old; do
+          mv -T -- "$stage/previous/$item" "$dir/$item" || restored=no
+        done
+      else
+        rm -f -- "$dir/UFSFileStation.page" "$dir/README.md" || restored=no
+      fi
+    fi
+    if [ "$assets_moved" = yes ]; then
+      for item in @@PROGRAMS@@; do rm -f -- "$dir/$item" || restored=no; done
+      rmdir -- "$dir/@@ASSETS@@" || restored=no
+    fi
+  fi
+  if [ "$restored" != yes ]; then
+    printf 'File Station: automatic recovery incomplete; preserving %s and %s. Do not reboot.\n' "$stage" "$backup"
+    exit 1
+  fi
+  for item in $new; do rm -f -- "$stage/$item"; done
+  for item in $old; do rm -f -- "$stage/previous/$item"; done
+  for item in $old; do case "$item" in */*) rmdir -- "$stage/previous/${item%/*}" 2>/dev/null;; esac; done
+  rmdir -- "$stage/previous" "$stage/@@ASSETS@@" "$stage" 2>/dev/null
+  if [ "$activated" != yes ]; then rmdir -- "$dir" 2>/dev/null; fi
+  exit "$status"
+}
+trap finish EXIT
+trap 'exit 1' HUP INT TERM
+mkdir -m 0755 "$stage/@@ASSETS@@"
+@@INLINE@@
+if ! (cd "$stage" && sha256sum -c - <<'UFS_CHECKS'
+@@CHECKS@@UFS_CHECKS
+); then fail 'Integrity check failed; old install unchanged.'; fi
+if [ "$runtime" != clean ]; then
+  mkdir -m 0700 "$stage/previous"
+  for item in $old; do
+    case "$item" in */*) mkdir -p -m 0700 "$stage/previous/${item%/*}";; esac
+    cp -p -- "$dir/$item" "$stage/previous/$item"
+  done
+  (cd "$stage/previous" && verify_runtime "$runtime") || fail 'Could not verify the previous runtime backup.'
+  backup=$(mktemp -d "${persisted%/*}/../file-station-upgrade-backup.XXXXXX")
+  mkdir -m 0700 "$backup/previous"
+  prev=$persisted
+  if [ -n "$alias_name" ]; then prev=$alias_boot; fi
+  cp -- "$prev" "$backup/previous/unraid-file-station.plg"
+  cmp -s -- "$prev" "$backup/previous/unraid-file-station.plg" || fail 'Could not verify previous plugin backup.'
+  if [ -n "$alias_name" ] && [ "$canonical" != clean ]; then
+    mkdir -m 0700 "$backup/original-canonical"
+    cp -- "$persisted" "$backup/original-canonical/unraid-file-station.plg"
+    cmp -s -- "$persisted" "$backup/original-canonical/unraid-file-station.plg" || fail 'Could not verify legacy registration backup.'
+  fi
+  printf 'File Station: recovery package: %s/previous/unraid-file-station.plg\n' "$backup"
+fi
+mv -nT -- "$stage/@@ASSETS@@" "$dir/@@ASSETS@@"
+absent "$stage/@@ASSETS@@" || fail 'New asset directory collision.'
+assets_moved=yes
+changing=yes
+mv -T -- "$stage/README.md" "$dir/README.md"
+mv -T -- "$stage/UFSFileStation.page" "$dir/UFSFileStation.page"
+for item in $old; do
+  case "$item" in README.md|UFSFileStation.page) ;; *) rm -- "$dir/$item";; esac
+done
+if [ -n "$alias_name" ]; then
+  retiring=yes
+  mv -nT -- "$alias_boot" "$backup/retired.plg"
+  absent "$alias_boot" || fail 'Could not retire numbered boot registration.'
+  rm -- "$alias_log"
+fi
+activated=yes
+for item in $old; do case "$item" in */*) rmdir -- "$dir/${item%/*}" 2>/dev/null || :;; esac; done
+echo 'File Station: Tools > File Station'

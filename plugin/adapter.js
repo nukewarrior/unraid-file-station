@@ -1,7 +1,7 @@
 // The production adapter can only read. No file/queue mutations are implemented here.
 const CONTROL = '/webGui/include/Control.php';
 const BROWSE = '/webGui/include/Browse.php';
-const SCOPE = '/plugins/unraid-file-station/beta4/scope.php';
+const SCOPE = '/plugins/unraid-file-station/__ASSETS__/scope.php';
 const activeRequests = new Set();
 const viaNative = '请在原生文件管理器中核对。';
 const defaultNative = '/Tools/Browse?dir=%2Fmnt%2Fuser';
