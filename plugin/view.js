@@ -7,7 +7,7 @@ function drawHeader() {
     const n=state.taskData;
     const count=n ? n.queue.length+Number(!!n.active) : 0;
     el.title.innerHTML=`${ib('tree','menu','显示文件夹树','mobile-only')}${brand()}
-        <span class="version">7.4.1 · Beta 2</span><span class="grow"></span>
+        <span class="version">7.4.1 · Beta 3</span><span class="grow"></span>
         <span class="mode">${ic(state.access?'unlock':'lock')}${state.access?'原生确认':'只读浏览'}</span>
         ${nativeLink(state.dir,'原生管理器','top-native')}
         <button class="task-button ${state.tasksOpen?'on':''}" data-act="tasks" id="taskbutton" aria-expanded="${state.tasksOpen}" aria-label="任务列表" title="原生任务快照">
@@ -43,7 +43,7 @@ function drawTree() {
     const contents=dirs.slice(0,LIMIT.tree).map(r=>treeRow(r.path,0,r)).join('')+
         (dirs.length>LIMIT.tree?'<div class="tree-empty">其余共享请在右侧列表查看</div>':'');
     el.tree.innerHTML=block('pins','star','我的收藏',pins||'<div class="tree-empty">点路径栏的星标收藏目录</div>')+
-        block('shares','folder','用户共享',contents||'<div class="tree-empty">暂无已核实的共享</div>');
+        block('shares','folder','用户共享',contents||('<div class="tree-empty">'+(state.busy?'正在读取共享…':state.failed?'共享列表未能读取':'暂无已核实的共享')+'</div>'));
     el.tree.scrollTop=keep;
     $('#treefoot').innerHTML=`${ic('server')}<span class="ellipsis">${context?.started?'阵列已启动':'阵列状态待核对'}</span><span class="grow"></span>${ib('refresh','refresh','刷新目录')}`;
 }

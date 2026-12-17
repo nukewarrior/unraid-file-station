@@ -1,6 +1,8 @@
 # Unraid File Station
 
-**Unraid OS 7.4.1 · 可安装测试版 2026.12.17-beta.2 · WebGUI 界面插件**
+Beta 3 修复 Unraid 带引号的用户共享节标题导致清单为空的问题；不扩大访问范围。
+
+**Unraid OS 7.4.1 · 可安装测试版 2026.12.17-beta.3 · WebGUI 界面插件**
 
 从 Unraid「工具 → File Station」进入，顶部导航、设备信息、登录会话和原生 File Manager 都由宿主提供。File Station 只占主内容区。没有 Docker、常驻服务、新端口、独立登录、iframe、SSH、自建文件写入接口或后台队列。安装文件内置全部运行资源。
 
@@ -31,7 +33,7 @@ python3 scripts/build.py
 | 文件 | 内容 |
 | --- | --- |
 | [实机安装、撤回与自检](docs/installation.md) | 手动安装、空白共享验证、拒绝与回退、卸载 |
-| [Beta 2 对照表](docs/compatibility.md) | F01–F30 逐项证据、阶段性缺口及尚未验证的条件 |
+| [Beta 3 对照表](docs/compatibility.md) | F01–F30 逐项证据、阶段性缺口及尚未验证的条件 |
 | [桌面端验证](tests/README.md) | 可复现实验，固定 WebGUI 7.4.1 源码基线与隔离方式 |
 | [需求](docs/requirements.md) · [设计](docs/design.md) | 原型阶段的目标和交互约定 |
 | [历史交互原型](prototype/index.html) · [原型验收记录](docs/review.md) | 仅内存虚拟演示，独立于插件，不含真实读写 |

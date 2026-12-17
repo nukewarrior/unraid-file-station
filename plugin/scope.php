@@ -4,7 +4,7 @@
 declare(strict_types=1);
 
 const UFS_ROOT = '/mnt/user';
-const UFS_GATE = '/plugins/unraid-file-station/beta2/scope.php';
+const UFS_GATE = '/plugins/unraid-file-station/beta3/scope.php';
 
 function ufs_reply(int $status, array $body): void {
     http_response_code($status);
@@ -132,7 +132,17 @@ $var=@parse_ini_file($docroot.'/state/var.ini');
 if (!is_array($var) || ($var['mdState']??'')!=='STARTED' || ($var['shareUser']??'')!=='e') {
     ufs_reply(200,['ok'=>false,'reason'=>'offline']);
 }
-$shares=@parse_ini_file($docroot.'/state/shares.ini',true,INI_SCANNER_RAW);
+// RAW preserves property values and the wrapping quotes of Unraid's section headers.
+$rawShares=@parse_ini_file($docroot.'/state/shares.ini',true,INI_SCANNER_RAW);
+$shares=[];
+if (!is_array($rawShares)) ufs_reply(200,['ok'=>false,'reason'=>'catalog']);
+foreach ($rawShares as $key=>$cfg) {
+    $name=(string)$key;
+    if (strlen($name)>=2 && $name[0]==='"' && str_ends_with($name,'"')) $name=substr($name,1,-1);
+    if (!is_array($cfg) || !ufs_component($name) || str_contains($name,'"') ||
+        array_key_exists($name,$shares)) ufs_reply(200,['ok'=>false,'reason'=>'catalog']);
+    $shares[$name]=$cfg;
+}
 $devices=@parse_ini_file($docroot.'/state/disks.ini',true,INI_SCANNER_RAW);
 $mounts=ufs_mounts();
 if (!is_array($shares) || !is_array($devices) || $mounts===null ||
@@ -151,6 +161,7 @@ if ($op==='shares') {
         $rows[]=[$name,in_array((string)($cfg['exclusive']??''),['yes','1'],true),
             (int)$st['mtime'],decoct($st['mode']&07777)];
     }
+    if ($shares && !$rows) ufs_reply(200,['ok'=>false,'reason'=>'catalog']);
     ufs_reply(200,['ok'=>true,'rows'=>$rows]);
 }
 if ($op==='verify') {

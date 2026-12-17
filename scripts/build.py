@@ -7,23 +7,18 @@ import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'plugin'
-VERSION = '2026.12.17-beta.2'
+VERSION = '2026.12.17-beta.3'
 NAME = 'unraid-file-station'
 INSTALL = '/usr/local/emhttp/plugins/' + NAME
 REGISTRATION = '/var/log/plugins/' + NAME + '.plg'
 PERSISTED = '/boot/config/plugins/' + NAME + '.plg'
-ASSET_DIR = 'beta2'
+ASSET_DIR = 'beta3'
 PARTS = ['model', 'adapter', 'bridge', 'shell', 'view', 'panels', 'commands', 'events']
 
-# Official Beta 1 installation artifacts from the parent change. Never adopt
+# Official Beta 2 installation artifacts from the parent change. Never adopt
 # or replace files just because they happen to have the same names.
-BETA1 = {
-    'README.md':'cd2ace20faefc64b525129ab81de10f816d315793f25fc2047ceac693f1bcca8',
-    'station.css':'48db929ac8f78aa98b0a1107ee7946e928f848fd98768f35ced99dabffc56a98',
-    'station.js':'dc1dab3bc6502fc5ef521d376449cabfd105a3744bc2c3ab4e9732c19ef82e2c',
-    'UFSFileStation.page':'7e465760e08763076cdbefdc23d315e5a5ff11991924640edfe6d2347ef3d0de',
-}
-LEGACY_PLG_SHA = '84a3b43446a3e29555218de86dc18630219c4379732ae22c4288ce86f1817d42'
+BETA2 = {'README.md': 'f466ebef90ee6557676a9e1530a1c221639b28d1b39bfb3120c69c8714f58828', 'beta2/station.css': '48db929ac8f78aa98b0a1107ee7946e928f848fd98768f35ced99dabffc56a98', 'beta2/station.js': 'd1d94ef66541a008f3f89c0e4b710c103a476a5a210a4abe382c2a61bb110495', 'beta2/scope.php': 'cb6e65412fa0d7e2d8397030292aac0279371d39e707709dc46e30d8574a8797', 'UFSFileStation.page': '4d37e95d473620a37796245908bdfa572823a0903b8c136f79705707ecfd07b1'}
+LEGACY_PLG_SHA = 'd1aad0722a0881c090014721e43f3ee6f941b3ed0c92413ecacc26368ac612ee'
 
 
 def asset(name):
@@ -55,7 +50,7 @@ def manifest(items):
 
 def install_script(payload):
     files2=' '.join(payload)
-    prior=' '.join(BETA1)
+    prior=' '.join(BETA2)
     programs=' '.join(p for p in payload if p.startswith(ASSET_DIR+'/'))
     inline=''
     for i,(name,data) in enumerate(payload.items(),1):
@@ -74,26 +69,27 @@ known1=no
 if [ -L "$dir" ] || {{ [ -e "$dir" ] && [ ! -d "$dir" ]; }}; then
   fail 'File Station: install directory is not a regular directory.'
 fi
-absent "$dir/{ASSET_DIR}" || fail 'File Station: Beta 2 assets already exist. Refusing to overwrite.'
+absent "$dir/{ASSET_DIR}" || fail 'File Station: Beta 3 assets already exist. Refusing to overwrite.'
 for item in .incoming {prior}; do
   if ! absent "$dir/$item"; then known1=yes; break; fi
 done
 if [ "$known1" = yes ]; then
   [ -L "$registration" ] && [ "$(readlink "$registration")" = "$persisted" ] &&
     [ -f "$persisted" ] && [ ! -L "$persisted" ] &&
-    grep -Fq 'version="2026.12.17-beta.1"' "$persisted" &&
+    grep -Fq 'version="2026.12.17-beta.2"' "$persisted" &&
     absent "$dir/.incoming" || fail 'File Station: unrecognized existing install. Refusing to overwrite.'
+  [ ! -L "$dir/beta2" ] || fail "File Station: unexpected previous asset directory."
   for item in {prior}; do
     [ -f "$dir/$item" ] && [ ! -L "$dir/$item" ] ||
       fail 'File Station: previous install is missing a verified asset. Refusing to overwrite.'
   done
   if ! (cd "$dir" && sha256sum --status -c - <<'UFS_LEGACY'
-{manifest(BETA1)}UFS_LEGACY
-  ); then fail 'File Station: previous version assets do not match Beta 1. Refusing to overwrite.'; fi
+{manifest(BETA2)}UFS_LEGACY
+  ); then fail 'File Station: previous version assets do not match Beta 2. Refusing to overwrite.'; fi
 fi
 
 if [ ! -d "$dir" ]; then mkdir -m 0755 "$dir"; fi
-stage=$(mktemp -d "$dir/.beta2-incoming.XXXXXX")
+stage=$(mktemp -d "$dir/.beta3-incoming.XXXXXX")
 activated=no
 assets_moved=no
 changing=no
@@ -118,7 +114,7 @@ finish() {{
   fi
   (cd "$stage" && rm -f -- {files2})
   for item in {prior}; do rm -f -- "$stage/previous/$item"; done
-  rmdir -- "$stage/previous" "$stage/{ASSET_DIR}" "$stage" 2>/dev/null
+  rmdir -- "$stage/previous/beta2" "$stage/previous" "$stage/{ASSET_DIR}" "$stage" 2>/dev/null
   if [ "$activated" != yes ]; then rmdir -- "$dir" 2>/dev/null; fi
   exit "$status"
 }}
@@ -129,7 +125,7 @@ mkdir -m 0755 "$stage/{ASSET_DIR}"
 {manifest({name:sha(data) for name,data in payload.items()})}UFS_CHECKS
 ); then fail 'File Station: integrity check failed. No assets activated.'; fi
 if [ "$known1" = yes ]; then
-  mkdir -m 0700 "$stage/previous"
+  mkdir -p -m 0700 "$stage/previous/beta2"
   for item in {prior}; do cp -p -- "$dir/$item" "$stage/previous/$item"; done
 else
   for item in {prior}; do absent "$dir/$item" || fail 'File Station: new install target already exists.'; done
@@ -142,8 +138,11 @@ assets_moved=yes
 changing=yes
 mv -T -- "$stage/README.md" "$dir/README.md"
 mv -T -- "$stage/UFSFileStation.page" "$dir/UFSFileStation.page"
-if [ "$known1" = yes ]; then rm -f -- "$dir/station.css" "$dir/station.js"; fi
+if [ "$known1" = yes ]; then
+  rm -f -- "$dir/beta2/station.css" "$dir/beta2/station.js" "$dir/beta2/scope.php"
+fi
 activated=yes
+if [ "$known1" = yes ]; then rmdir -- "$dir/beta2" 2>/dev/null || :; fi
 echo 'File Station: Tools > File Station'
 '''
 
@@ -188,7 +187,7 @@ def build(out):
 -->
 <PLUGIN name="{NAME}" author="nukewarrior" version="{VERSION}"
         icon="folder-open" launch="Tools/UFSFileStation" min="7.4.1" max="7.4.1">
-<CHANGES>File Station 7.4.1 Beta 2. User shares only. Local install or upgrade from verified Beta 1.</CHANGES>
+<CHANGES>File Station 7.4.1 Beta 3. User shares only. Local install or upgrade from verified Beta 2.</CHANGES>
 <FILE Run="/bin/sh"><INLINE><![CDATA[
 {install.strip()}
 ]]></INLINE></FILE>

@@ -1,7 +1,7 @@
 // The production adapter can only read. No file/queue mutations are implemented here.
 const CONTROL = '/webGui/include/Control.php';
 const BROWSE = '/webGui/include/Browse.php';
-const SCOPE = '/plugins/unraid-file-station/beta2/scope.php';
+const SCOPE = '/plugins/unraid-file-station/beta3/scope.php';
 const activeRequests = new Set();
 const viaNative = '请在原生文件管理器中核对。';
 const defaultNative = '/Tools/Browse?dir=%2Fmnt%2Fuser';
@@ -74,6 +74,7 @@ async function scope(op,fields={},signal) {
     try{result=JSON.parse(text);}catch{throw new Guard('scope','无法确认用户共享的范围，未继续读取。');}
     insist(result?.ok===true,'scope',result?.reason==='offline'?
         '用户共享尚不可用。请确认阵列已启动、用户共享已启用，再刷新。':
+        result?.reason==='catalog'?'无法核实用户共享清单。这不表示没有共享。请核对原生用户共享页。':
         '路径不是已核实的用户共享，或含符号链接、额外挂载或已失效。未继续读取。');
     passed('scope');
     return result;

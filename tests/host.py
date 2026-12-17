@@ -21,7 +21,7 @@ SPECIAL = '旅行 & 资料 #1.txt'
 CONTENT = '第一行 <b>只是文字</b>\nsecond line\n'
 SAMPLE = '/mnt/user/Lab'
 ALTERNATE = '/mnt/user/Projects'
-SCOPE = '/plugins/unraid-file-station/beta2/scope.php'
+SCOPE = '/plugins/unraid-file-station/beta3/scope.php'
 CSRF = 'ufs-test-only'
 BOOTSTRAP_VERSION = '2026.12.17-beta.1'
 
@@ -72,7 +72,7 @@ class Host:
             f'[{n}]\nname="{n}"\ntype="{t}"\nfsStatus="Mounted"\nluksState="{k}"\n' for n,t,k in
             [('disk1','Data',0),('disk2','Data',1),('disk3','Data',2),('cache','Cache',0)]))
         (self.web/'state/shares.ini').write_text(
-            '[Lab]\ncachePool="disk1"\nexclusive="no"\n[Exclusive]\ncachePool="cache"\nexclusive="yes"\n[Projects]\ncachePool="disk1"\nexclusive="no"\n[Absent]\nexclusive="no"\n[NotAShare]\nexclusive="no"\n')
+            '["Lab"]\ncachePool="disk1"\nexclusive="no"\n["Exclusive"]\ncachePool="cache"\nexclusive="yes"\n["Projects"]\ncachePool="disk1"\nexclusive="no"\n["Absent"]\nexclusive="no"\n["NotAShare"]\nexclusive="no"\n')
         (self.base/'boot/config/editor.cfg').write_text('txt\nlog\n')
         self.seed()
         self.render_fixture()
@@ -112,7 +112,7 @@ class Host:
         self.release('7.4.1')
         assert self.run(self.manager,'validate',self.src).strip()=='valid'
         self.installed.mkdir()
-        collision=self.installed/'station.js'
+        collision=self.installed/"UFSFileStation.page"
         collision.write_text('unrelated')
         assert 'Refusing to overwrite' in self.run(self.manager,'install',self.src,code=1)
         assert collision.read_text()=='unrelated' and not self.persisted.exists()
@@ -123,7 +123,7 @@ class Host:
         failed=self.run(self.manager,'install',self.src,code=1,checksum_failure=True)
         assert 'integrity check failed' in failed and not self.persisted.exists()
         assert not (self.installed/'UFSFileStation.page').exists()
-        assert not list(self.installed.glob('.beta2-incoming.*'))
+        assert not list(self.installed.glob('.beta3-incoming.*'))
         self.src.write_text(good)
         print('PASS: existing asset refused; broken payload detected before page registration')
         result=self.run(self.manager,'install',self.src)
@@ -258,7 +258,7 @@ class Host:
         self.scope_runner=self.base/'scope-runner.php'
         self.scope_runner.write_text("""<?php
         $docroot=getcwd(); define('UFS_DATA',__DIR__.'/data');
-        $_SERVER['REQUEST_URI']='/plugins/unraid-file-station/beta2/scope.php';
+        $_SERVER['REQUEST_URI']='/plugins/unraid-file-station/beta3/scope.php';
         $_SERVER['SCRIPT_NAME']=$_SERVER['REQUEST_URI'];
         $_SERVER['REQUEST_METHOD']=$argv[1];
         $_POST=json_decode($argv[2],true);
@@ -268,7 +268,7 @@ class Host:
             $real=@realpath(UFS_DATA.$path);
             return is_string($real) && str_starts_with($real,UFS_DATA.'/')?substr($real,strlen(UFS_DATA)):false;
         }
-        $code=file_get_contents("$docroot/plugins/unraid-file-station/beta2/scope.php");
+        $code=file_get_contents("$docroot/plugins/unraid-file-station/beta3/scope.php");
         $code=str_replace(['@lstat($p)','@realpath(','@readlink($logical)','/proc/self/mountinfo',
                "dirname(__DIR__,3)",'/etc/unraid-version','function ufs_link_pool(string $path): string {'],
                ['@lstat(UFS_DATA.$p)','ufs_fake_realpath(','@readlink(UFS_DATA.$logical)',__DIR__.'/mountinfo',
@@ -283,6 +283,20 @@ class Host:
             return self.scoped('verify',items=json.dumps([[path,kind]]))
         names={r[0]:r[1] for r in self.scoped('shares')['rows']}
         assert names=={'Lab':False,'Projects':False,'Exclusive':True},names
+        catalog=self.web/'state/shares.ini'
+        original=catalog.read_text()
+        for value in [original+'[Lab]\nexclusive="no"\n','["../invalid"]\nexclusive="no"\n','["Absent"]\nexclusive="no"\n']:
+            catalog.write_text(value)
+            assert self.scoped('shares')=={'ok':False,'reason':'catalog'}
+        catalog.write_text('')
+        assert self.scoped('shares')=={'ok':True,'rows':[]}
+        sample_names=[f'Synthetic{n}' for n in range(8)]
+        for name in sample_names:
+            (self.base/'data/mnt/user'/name).mkdir()
+        catalog.write_text(''.join(f'["{name}"]\nexclusive="no"\ncachePool=""\n' for name in sample_names))
+        assert [row[0] for row in self.scoped('shares')['rows']]==sample_names
+        assert all(verify(root+'/'+name)['ok'] for name in sample_names)
+        catalog.write_text(original)
         assert verify(root)['ok'] and verify(SAMPLE+'/Empty')['ok']
         assert verify(SAMPLE+'/'+SPECIAL,'file')['ok']
         assert verify(root+'/Exclusive')['ok'] and verify(root+'/Exclusive/data.txt','file')['ok']
@@ -313,44 +327,44 @@ class Host:
         print('PASS: server guard, actual registered dirs, scope rejection, link policy, mount crossings, array status, POST and native CSRF')
 
     def upgrade(self):
-        candidates=[os.getenv('UFS_BETA1_PLG'),ROOT.parent/'output'/self.src.name,
-                    ROOT.parent/'rollback-beta1'/self.src.name]
+        candidates=[os.getenv('UFS_BETA2_PLG'),ROOT.parent/'output-beta2'/self.src.name,
+                    ROOT.parent/'rollback-beta2'/self.src.name]
         legacy=next((Path(x) for x in candidates if x and Path(x).is_file()),None)
-        assert legacy is not None, 'Set UFS_BETA1_PLG to the original Beta 1 attachment'
+        assert legacy is not None, 'Set UFS_BETA2_PLG to the original Beta 2 attachment'
         old=legacy.read_text()
         assert build.sha(old)==build.LEGACY_PLG_SHA
         self.src.write_text(self.mapped(old))
         assert 'installed' in self.run(self.manager,'install',self.src)
-        before={n:(self.installed/n).read_bytes() for n in build.BETA1}
+        before={n:(self.installed/n).read_bytes() for n in build.BETA2}
         boot=self.persisted.read_bytes()
         keep=self.installed/'unrelated.txt'
         keep.write_text('keep')
-        new_path=self.base/'data/mnt/user/Lab/beta2'/self.src.name
-        new_path.parent.mkdir()
+        new_path=self.base/'data/mnt/user/Lab/beta3'/self.src.name
+        new_path.parent.mkdir(parents=True)
         good=self.mapped((ROOT/'dist'/self.src.name).read_text())
         new_path.write_text(good.replace('"use strict";','/* invalid fixture */',1))
         failed=self.run(self.manager,'install',new_path,code=1,checksum_failure=True)
         assert 'integrity check failed' in failed and self.persisted.read_bytes()==boot
         assert {n:(self.installed/n).read_bytes() for n in before}==before
-        assert not (self.installed/build.ASSET_DIR).exists() and not list(self.installed.glob('.beta2-incoming.*'))
+        assert not (self.installed/build.ASSET_DIR).exists() and not list(self.installed.glob('.beta3-incoming.*'))
         new_path.write_text(good)
-        (self.installed/'station.js').write_text('do not alter')
+        (self.installed/'beta2/station.js').write_text('do not alter')
         assert 'Refusing to overwrite' in self.run(self.manager,'install',new_path,code=1)
-        assert (self.installed/'station.js').read_text()=='do not alter'
-        (self.installed/'station.js').write_bytes(before['station.js'])
+        assert (self.installed/'beta2/station.js').read_text()=='do not alter'
+        (self.installed/'beta2/station.js').write_bytes(before['beta2/station.js'])
         status=self.run(self.manager,'install',new_path)
         assert status.count(': OK')==len(ASSETS) and 'installed' in status
         assert self.persisted.read_text()==good and keep.read_text()=='keep'
-        assert not (self.installed/'station.js').exists() and not (self.installed/'station.css').exists()
-        assert 'beta2/station.js' in self.page('Tools/UFSFileStation')
+        assert not (self.installed/'beta2/station.js').exists() and not (self.installed/'beta2/station.css').exists()
+        assert 'beta3/station.js' in self.page('Tools/UFSFileStation')
         assert 'not installing older version' in self.run(self.manager,'install',self.src,code=1)
         assert 'removed' in self.run(self.manager,'remove',self.src.name)
         assert list(self.installed.iterdir())==[keep] and not self.persisted.exists()
         assert 'installed' in self.run(self.manager,'install',self.src)
         assert {n:(self.installed/n).read_bytes() for n in before}==before
-        assert 'beta2/station.js' not in self.page('Tools/UFSFileStation')
+        assert 'beta3/station.js' not in self.page('Tools/UFSFileStation')
         assert 'installed' in self.run(self.manager,'install',new_path) and keep.read_text()=='keep'
-        print('PASS: verified Beta 1 in-place upgrade, corrupted upgrade preserves Beta 1, altered asset refusal, no forced downgrade, uninstall + reinstall Beta 1, re-upgrade')
+        print('PASS: verified Beta 2 in-place upgrade, corrupted upgrade preserves Beta 2, altered asset refusal, no forced downgrade, uninstall + reinstall Beta 2, re-upgrade')
 
     def scoped(self,op,**fields):
         return json.loads(self.run(self.scope_runner,'POST',json.dumps(dict(op=op,csrf_token=CSRF,**fields))))

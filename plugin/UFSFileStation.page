@@ -30,5 +30,5 @@ $ufsContext = [
   File Station · 正在载入。如果工作区未能打开，请使用
   <a href="/Tools/Browse?dir=%2Fmnt%2Fuser">Unraid 原生文件管理器</a>。
 </div>
-<script src="/plugins/unraid-file-station/beta2/station.js?v=__VERSION__" defer></script>
+<script src="/plugins/unraid-file-station/beta3/station.js?v=__VERSION__" defer></script>
 <?php unset($ufsOwners, $ufsAccount, $ufsOS, $ufsDisks, $ufsEntry, $ufsName, $ufsContext); ?>

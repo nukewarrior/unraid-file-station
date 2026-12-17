@@ -22,7 +22,7 @@ def test():
         assert root.get('launch')=='Tools/UFSFileStation' and root.get('min')==root.get('max')=='7.4.1'
         assert not root.get('pluginURL') and not root.findall('.//URL')
         payload=build.files()
-        assert list(payload)==['README.md','beta2/station.css','beta2/station.js','beta2/scope.php','UFSFileStation.page']
+        assert list(payload)==['README.md','beta3/station.css','beta3/station.js','beta3/scope.php','UFSFileStation.page']
         assert len(root.findall('FILE'))==2 and root.findall('FILE')[1].get('Method')=='remove'
         script=root.findtext('FILE/INLINE')
         for i,(name,asset) in enumerate(payload.items(),1):
@@ -43,7 +43,7 @@ def test():
                 assert 'curl' not in script and 'wget' not in script and 'rm -r' not in script
                 subprocess.run(['sh','-n'],input=script.encode(),check=True)
         page=payload['UFSFileStation.page']
-        js=payload['beta2/station.js']
+        js=payload['beta3/station.js']
         assert page.startswith('Menu="WebGui"') and not re.search(r'(?im)^nchan=',page)
         assert 'UFSFileStation' not in js and 'document.cookie' not in js
         assert not any(s in js for s in ['new WebSocket','new EventSource','new NchanSubscriber','new Function(',

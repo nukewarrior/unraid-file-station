@@ -10,8 +10,8 @@
 export UFS_WEBGUI=/absolute/path/to/clean-webgui-7.4.1
 export PHP=/absolute/path/to/php
 export CHROMIUM=/absolute/path/to/chromium
-# 若不是从完整 ZIP 解压，给宿主测试提供原始 Beta 1 PLG：
-export UFS_BETA1_PLG=/absolute/path/to/beta1/unraid-file-station.plg
+# 若不是从完整 ZIP 解压，给宿主测试提供原始 Beta 2 PLG：
+export UFS_BETA2_PLG=/absolute/path/to/beta1/unraid-file-station.plg
 python3 scripts/build.py
 python3 tests/package.py
 node tests/model.cjs
@@ -25,7 +25,7 @@ python3 tests/browser.py
 
 - `package.py`：用标准库独立构建两次，逐字节比较，验证 PLG 的入口、版本、内嵌资源顺序和 SHA-256，检查安装/移除脚本、PHP 及打包后完整 JS 的语法与请求模式。
 - `model.cjs`：136 项模型及适配器断言，覆盖路径单段、范围、Unicode、同名、来源、拒绝危险组合、选区、上限、权限、只读的网络边界；不发真实网络请求。
-- `host.py`：将 7.4.1 插件管理器的 OS 路径重映射到独立临时目录；系统日志和计划任务刷新不执行。相同 JS、CSS、页面、范围检查器和 README 在 PLG 内联安装，验证版本拦截、碰撞、损坏内容、SHA-256、重复拒绝、模拟开机重装、保留无关文件及清洁卸载。还验证从原 Beta 1 直接升级，发现损坏或改动会保留 Beta 1，卸载后可原包回退再升级。实际运行上游 PageBuilder、Browse.php、Control.php 的 read/jobs/edit 和 WebGUI 原生 POST CSRF 逻辑。范围检查测试覆盖注册清单、正常共享、普通和独占链接、模拟嵌套挂载、无效认证和停阵列。
+- `host.py`：将 7.4.1 插件管理器的 OS 路径重映射到独立临时目录；系统日志和计划任务刷新不执行。相同 JS、CSS、页面、范围检查器和 README 在 PLG 内联安装，验证版本拦截、碰撞、损坏内容、SHA-256、重复拒绝、模拟开机重装、保留无关文件及清洁卸载。还验证从原 Beta 2 直接升级，发现损坏或改动会保留 Beta 2，卸载后可原包回退再升级。实际运行上游 PageBuilder、Browse.php、Control.php 的 read/jobs/edit 和 WebGUI 原生 POST CSRF 逻辑。范围检查测试覆盖注册清单、正常共享、普通和独占链接、模拟嵌套挂载、无效认证和停阵列。
 - `browser.py`：通过 Chromium 从「工具」进入实际打包页面；使用上游主题样式、脚本、原生选择和表单，覆盖导航、多选、通配符、预览和下载、设备信息只显示、非共享路径拒绝、移除无效收藏、深链接、动态共享清单、锁盘、刷新、拖放、冲突、权限、双标签页、会话中断及脱敏导出。主流程在 1440 × 960；另看 1024 × 768、820 × 980、390 × 844、360 × 740、320 × 640。验证 7 类原生表单、4 类仅定位、1 次原生会话改变时拒绝；浏览器文件及队列写请求为 0。
 - 本轮参考环境：PHP 8.4、Node.js 24、Chromium 156。原生菜单、表单和安装管理器能在夹具中配合，不等同于 NAS 安装、真实登录、真实权限或文件操作已通过。
 
