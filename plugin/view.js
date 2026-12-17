@@ -7,7 +7,7 @@ function drawHeader() {
     const n=state.taskData;
     const count=n ? n.queue.length+Number(!!n.active) : 0;
     el.title.innerHTML=`${ib('tree','menu','显示文件夹树','mobile-only')}${brand()}
-        <span class="version">7.4.1 · Beta 3</span><span class="grow"></span>
+        <span class="version">7.4.1 · Beta 4</span><span class="grow"></span>
         <span class="mode">${ic(state.access?'unlock':'lock')}${state.access?'原生确认':'只读浏览'}</span>
         ${nativeLink(state.dir,'原生管理器','top-native')}
         <button class="task-button ${state.tasksOpen?'on':''}" data-act="tasks" id="taskbutton" aria-expanded="${state.tasksOpen}" aria-label="任务列表" title="原生任务快照">

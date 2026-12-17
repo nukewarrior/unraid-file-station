@@ -26,7 +26,7 @@ frame.innerHTML=`<section id="app" aria-label="File Station 文件浏览器">
 <div id="toast" role="status" aria-live="polite" hidden></div>`;
 const stylesheet=document.createElement('link');
 stylesheet.rel='stylesheet';
-stylesheet.href=new URL('/plugins/unraid-file-station/beta3/station.css?v=__VERSION__',ORIGIN).href;
+stylesheet.href=new URL('/plugins/unraid-file-station/beta4/station.css?v=__VERSION__',ORIGIN).href;
 const fallback=document.createElement('div');
 fallback.innerHTML='正在载入 File Station… <a href="/Tools/Browse?dir=%2Fmnt%2Fuser">打开原生文件管理器</a>';
 stylesheet.addEventListener('error',()=>{fallback.firstChild.data='工作区样式未加载，请重新安装或使用原生管理器。';});

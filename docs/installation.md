@@ -1,4 +1,4 @@
-# 安装与撤回 · File Station 7.4.1 Beta 3
+# 安装与撤回 · File Station 7.4.1 Beta 4
 
 **只适用于 Unraid OS 7.4.1 正式版。** 先在测试机验证，保留启动盘备份。不要在生产共享试验删除、移动、覆盖或递归权限。
 
@@ -14,9 +14,16 @@
 ## 已装 Beta 2：直接升级
 
 1. 保留原 Beta 2 `.plg`；关闭旧的 File Station 标签页，避免运行旧页面的内存代码。
-2. 用原生文件管理器在仅自己可写的位置新建一个 `beta3` 子目录，放入新附件 `unraid-file-station.plg`。例如 `/mnt/user/TestOnly/beta3/unraid-file-station.plg`。**保留文件名，不覆盖 Beta 2 安装原件，也不放进 `/boot/config/plugins`。**
-3. 在 **插件 → 安装插件** 输入新文件的 NAS 绝对路径，不勾 **Force Install**。不需要先卸载，也不需要重启。版本管理器和 Beta 3 安装器只接受完整、未修改的 Beta 2 资源进行原地升级。如提示拒绝覆盖，不要强装。
-4. 重新打开 **工具 → File Station**，标题显示 **7.4.1 · Beta 3**，左栏只有「我的收藏」和「用户共享」。浏览器中原来的主题仍可保留。
+2. 用原生文件管理器在仅自己可写的位置新建一个 `beta4` 子目录，放入新附件 `unraid-file-station.plg`。例如 `/mnt/user/TestOnly/beta4/unraid-file-station.plg`。**保留文件名，不覆盖 Beta 2 安装原件，也不放进 `/boot/config/plugins`。**
+3. 在 **插件 → 安装插件** 输入新文件的 NAS 绝对路径，不勾 **Force Install**。不需要先卸载，也不需要重启。版本管理器和 Beta 4 安装器只接受完整、未修改的 Beta 2 资源进行原地升级。如提示拒绝覆盖，不要强装。
+4. 重新打开 **工具 → File Station**，标题显示 **7.4.1 · Beta 4**，左栏只有「我的收藏」和「用户共享」。浏览器中原来的主题仍可保留。
+
+## 标准 Beta 1 + 编号 Beta 2 的迁移
+
+- 保留启动盘备份，关闭 File Station 标签页。下载件带编号，NAS 上独立目录里的安装副本仍须命名为 unraid-file-station.plg。不要并行运行插件管理操作。
+- 只有两份原始安装包的哈希、两条注册链接及实际 Beta 2 运行资源都匹配才迁移。旧安装件备份在开机扫描目录之外的 /boot/config/file-station-upgrade-backup.*。
+- 安装成功后确认已安装列表中只有一条 File Station Beta 4，再打开工具页。若安装报错、出现断电或登记列表不符，不要重启、删文件或 Force，先保留日志。安装脚本可恢复已捕获的迁移失败，但不保证整个原生管理器写盘流程的断电原子性。
+- 回退时，确认只剩 Beta 4 后从原生界面卸载，再把备份中的 numbered-beta2.plg 复制到独立目录并命名为 unraid-file-station.plg 安装，不要恢复双登记。
 
 ## 先验证只读链路，约两分钟
 
@@ -38,7 +45,7 @@
 
 ## 回退到 Beta 2 或移除
 
-回退时先按下面步骤卸载 Beta 3，然后用保存的 Beta 2 原件（完整包中 `rollback-beta2/` 也有一份）从不同的已知本地目录重新安装。无需勾 Force。Beta 2 仍可能遇到此次修复的空列表问题。只想撤回插件则停在卸载这一步。
+回退时先按下面步骤卸载 Beta 4，然后用保存的 Beta 2 原件（完整包中 `rollback-beta2/` 也有一份）从不同的已知本地目录重新安装。无需勾 Force。Beta 2 仍可能遇到此次修复的空列表问题。只想撤回插件则停在卸载这一步。
 
 
 关闭 File Station 标签页，在 **插件 → 已安装的插件 → File Station（unraid-file-station）→ 移除 / Remove** 操作。等待移除成功后刷新工具页，File Station 入口应消失；原生 File Manager 保留。系统可能在已移除插件目录保留插件备份。插件只移除自身资源，不清理任何共享，也**不会撤销已在原生管理器提交的操作**。浏览器的主题标识可以保留，不含文件数据。

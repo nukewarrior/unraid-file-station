@@ -21,7 +21,7 @@ SPECIAL = '旅行 & 资料 #1.txt'
 CONTENT = '第一行 <b>只是文字</b>\nsecond line\n'
 SAMPLE = '/mnt/user/Lab'
 ALTERNATE = '/mnt/user/Projects'
-SCOPE = '/plugins/unraid-file-station/beta3/scope.php'
+SCOPE = '/plugins/unraid-file-station/beta4/scope.php'
 CSRF = 'ufs-test-only'
 BOOTSTRAP_VERSION = '2026.12.17-beta.1'
 
@@ -123,7 +123,7 @@ class Host:
         failed=self.run(self.manager,'install',self.src,code=1,checksum_failure=True)
         assert 'integrity check failed' in failed and not self.persisted.exists()
         assert not (self.installed/'UFSFileStation.page').exists()
-        assert not list(self.installed.glob('.beta3-incoming.*'))
+        assert not list(self.installed.glob('.beta4-incoming.*'))
         self.src.write_text(good)
         print('PASS: existing asset refused; broken payload detected before page registration')
         result=self.run(self.manager,'install',self.src)
@@ -258,7 +258,7 @@ class Host:
         self.scope_runner=self.base/'scope-runner.php'
         self.scope_runner.write_text("""<?php
         $docroot=getcwd(); define('UFS_DATA',__DIR__.'/data');
-        $_SERVER['REQUEST_URI']='/plugins/unraid-file-station/beta3/scope.php';
+        $_SERVER['REQUEST_URI']='/plugins/unraid-file-station/beta4/scope.php';
         $_SERVER['SCRIPT_NAME']=$_SERVER['REQUEST_URI'];
         $_SERVER['REQUEST_METHOD']=$argv[1];
         $_POST=json_decode($argv[2],true);
@@ -268,7 +268,7 @@ class Host:
             $real=@realpath(UFS_DATA.$path);
             return is_string($real) && str_starts_with($real,UFS_DATA.'/')?substr($real,strlen(UFS_DATA)):false;
         }
-        $code=file_get_contents("$docroot/plugins/unraid-file-station/beta3/scope.php");
+        $code=file_get_contents("$docroot/plugins/unraid-file-station/beta4/scope.php");
         $code=str_replace(['@lstat($p)','@realpath(','@readlink($logical)','/proc/self/mountinfo',
                "dirname(__DIR__,3)",'/etc/unraid-version','function ufs_link_pool(string $path): string {'],
                ['@lstat(UFS_DATA.$p)','ufs_fake_realpath(','@readlink(UFS_DATA.$logical)',__DIR__.'/mountinfo',
@@ -339,14 +339,14 @@ class Host:
         boot=self.persisted.read_bytes()
         keep=self.installed/'unrelated.txt'
         keep.write_text('keep')
-        new_path=self.base/'data/mnt/user/Lab/beta3'/self.src.name
+        new_path=self.base/'data/mnt/user/Lab/beta4'/self.src.name
         new_path.parent.mkdir(parents=True)
         good=self.mapped((ROOT/'dist'/self.src.name).read_text())
         new_path.write_text(good.replace('"use strict";','/* invalid fixture */',1))
         failed=self.run(self.manager,'install',new_path,code=1,checksum_failure=True)
         assert 'integrity check failed' in failed and self.persisted.read_bytes()==boot
         assert {n:(self.installed/n).read_bytes() for n in before}==before
-        assert not (self.installed/build.ASSET_DIR).exists() and not list(self.installed.glob('.beta3-incoming.*'))
+        assert not (self.installed/build.ASSET_DIR).exists() and not list(self.installed.glob('.beta4-incoming.*'))
         new_path.write_text(good)
         (self.installed/'beta2/station.js').write_text('do not alter')
         assert 'Refusing to overwrite' in self.run(self.manager,'install',new_path,code=1)
@@ -356,15 +356,75 @@ class Host:
         assert status.count(': OK')==len(ASSETS) and 'installed' in status
         assert self.persisted.read_text()==good and keep.read_text()=='keep'
         assert not (self.installed/'beta2/station.js').exists() and not (self.installed/'beta2/station.css').exists()
-        assert 'beta3/station.js' in self.page('Tools/UFSFileStation')
+        assert 'beta4/station.js' in self.page('Tools/UFSFileStation')
         assert 'not installing older version' in self.run(self.manager,'install',self.src,code=1)
         assert 'removed' in self.run(self.manager,'remove',self.src.name)
         assert list(self.installed.iterdir())==[keep] and not self.persisted.exists()
         assert 'installed' in self.run(self.manager,'install',self.src)
         assert {n:(self.installed/n).read_bytes() for n in before}==before
-        assert 'beta3/station.js' not in self.page('Tools/UFSFileStation')
+        assert 'beta4/station.js' not in self.page('Tools/UFSFileStation')
         assert 'installed' in self.run(self.manager,'install',new_path) and keep.read_text()=='keep'
         print('PASS: verified Beta 2 in-place upgrade, corrupted upgrade preserves Beta 2, altered asset refusal, no forced downgrade, uninstall + reinstall Beta 2, re-upgrade')
+
+    def split_upgrade(self):
+        old1=(ROOT.parent/'output'/self.src.name).read_text()
+        old2=(ROOT.parent/'output-beta2'/self.src.name).read_text()
+        assert build.sha(old1)==build.BETA1_PLG_SHA
+        assert build.sha(old2)==build.LEGACY_PLG_SHA
+        mapped1,mapped2=self.mapped(old1),self.mapped(old2)
+        self.src.write_text(mapped1)
+        alias=self.src.with_name('unraid-file-station-2.plg')
+        alias.write_text(mapped2)
+        assert 'installed' in self.run(self.manager,'install',self.src)
+        assert 'installed' in self.run(self.manager,'install',alias)
+        alias_boot=self.persisted.with_name(alias.name)
+        alias_log=self.log.with_name(alias.name)
+        assert alias_boot.read_text()==mapped2 and alias_log.resolve()==alias_boot
+        runtime={n:(self.installed/n).read_bytes() for n in build.BETA2}
+        old3=self.mapped((ROOT.parent/'output-beta3'/self.src.name).read_text())
+        new_path=self.src.parent/'v4'/self.src.name
+        new_path.parent.mkdir()
+        new_path.write_text(old3)
+        assert 'unrecognized existing install' in self.run(self.manager,'install',new_path,code=1)
+        good=self.mapped((ROOT/'dist'/self.src.name).read_text())
+        good=good.replace(build.LEGACY_PLG_SHA,build.sha(mapped2)).replace(build.BETA1_PLG_SHA,build.sha(mapped1))
+        bad_name=new_path.with_name('unraid-file-station-4.plg')
+        bad_name.write_text(good)
+        assert 'rename the installation copy' in self.run(self.manager,'install',bad_name,code=1)
+        alias_boot.write_text(mapped2+' ')
+        new_path.write_text(good)
+        assert 'does not match the issued package' in self.run(self.manager,'install',new_path,code=1)
+        alias_boot.write_text(mapped2)
+        unfamiliar=self.persisted.with_name('unraid-file-station-9.plg')
+        unfamiliar.write_text('sentinel')
+        assert 'unexpected numbered registration' in self.run(self.manager,'install',new_path,code=1)
+        assert unfamiliar.read_text()=='sentinel'
+        unfamiliar.unlink()
+        new_path.write_text(good.replace('  rm -- "$alias_log"','  rm -- "$alias_log"\n  exit 1'))
+        self.run(self.manager,'install',new_path,code=1)
+        assert self.persisted.read_text()==mapped1 and alias_boot.read_text()==mapped2 and alias_log.resolve()==alias_boot
+        assert {n:(self.installed/n).read_bytes() for n in runtime}==runtime
+        new_path.write_text(good)
+        result=self.run(self.manager,'install',new_path)
+        assert 'installed' in result and 'recovery packages saved' in result
+        assert self.persisted.read_text()==good and self.log.resolve()==self.persisted
+        assert not alias_boot.exists() and not alias_log.is_symlink()
+        backups=list(self.persisted.parent.parent.glob('file-station-upgrade-backup.*'))
+        assert any((b/'canonical-beta1.plg').read_text()==mapped1 and
+                   (b/'numbered-beta2.plg').read_text()==mapped2 for b in backups)
+        assert len(list(self.persisted.parent.glob('*.plg')))==1
+        self.log.unlink()
+        shutil.rmtree(self.installed)
+        assert 'installed' in self.run(self.manager,'install',self.persisted)
+        assert 'beta4/station.js' in self.page('Tools/UFSFileStation')
+        assert 'removed' in self.run(self.manager,'remove',self.src.name)
+        assert not self.persisted.exists() and not self.installed.exists()
+        assert all(b.is_dir() for b in backups)
+        self.src.write_text(mapped2)
+        assert 'installed' in self.run(self.manager,'install',self.src)
+        assert {n:(self.installed/n).read_bytes() for n in runtime}==runtime
+        assert len(list(self.persisted.parent.glob('*.plg')))==1
+        print('PASS: split reproduced through original packages, Beta 3 refusal, numbered input refusal, mismatched PLG and extra registrations refused, rollback after injected migration failure, Beta 4 migration + boot + remove + canonical Beta 2 recovery')
 
     def scoped(self,op,**fields):
         return json.loads(self.run(self.scope_runner,'POST',json.dumps(dict(op=op,csrf_token=CSRF,**fields))))
@@ -391,3 +451,4 @@ if __name__=='__main__':
     h.scope_tests()
     h.uninstall()
     h=Host();h.upgrade()
+    h=Host();h.split_upgrade()
