@@ -2,6 +2,8 @@
 
 [试用单页](../prototype/index.html) · [能力矩阵](requirements.md) · [验收记录](review.md)
 
+> 这是已确认的原型规格，不是测试版逐项完成清单。当前可安装版、原生表单交接与未验证项见 [Beta 1 实现对照](compatibility.md)。
+
 ## 1. 一个窗口完成文件整理
 
 选择目录时不离开文件列表；准备移动文件时，来源、目标与处理方式在同一个窗口中可见。白底、细分隔线、黄色文件夹、蓝色选中态、紧凑工具栏，不做控制台首页，不用卡片代替长列表。
@@ -33,7 +35,7 @@
 └─ Unraid WebGUI · 设计原型 · 不连接 NAS ───────────────────────────────────┘
 ```
 
-正式版不含图中模拟的 WebGUI。拟以 7.4.1 支持的插件 `.page` 注册原生工具条目，不覆盖内置 Browse；遇到不支持的能力，返回原生。文件区可放宽，但始终在宿主内容区内，不遮挡全局导航。
+正式版不含图中模拟的 WebGUI。Beta 1 已以 7.4.1 支持的插件 `.page` 注册原生工具条目，不覆盖内置 Browse；遇到不支持的能力，返回原生。文件区可放宽，但始终在宿主内容区内，不遮挡全局导航。
 
 ## 2. 界面规格
 
@@ -118,7 +120,7 @@ flowchart TD
 | 编辑与预览 | 双击文本进入编辑器，支持放大、保存和未保存提醒；图片、PDF 展示自绘样本；ZIP 直接模拟下载。 | 正式版防止修改后覆盖他人更新；不能安全展示的类型引导下载或返回原生。 |
 | 所有者与权限 | 展示全部来源，目录提示递归范围，三类用户分别指定权限。 | 组映射、特殊位、链接、未知能力或结果含糊时停止，回到原生核对。 |
 
-## 5. 正式方案的边界（尚未开发）
+## 5. 正式方案的边界（Beta 1 已进入开发验证）
 
 采用 B 路线：在当前已登录的 WebGUI 里安装只含界面与资源的插件，由原生渲染标题、导航及主内容框架。以 7.4.1 官方源代码为依据：[插件页面发现](https://github.com/unraid/webgui/blob/6ed056248a1ffa5d99f1bf4339aab43d50bddd68/emhttp/plugins/dynamix/template.php#L65-L102)会扫描插件目录的 `.page`；[原生布局](https://github.com/unraid/webgui/blob/6ed056248a1ffa5d99f1bf4339aab43d50bddd68/emhttp/plugins/dynamix/include/DefaultPageLayout.php#L173-L181)分别渲染 Header、全局导航与 MainContent；[工具栏目定义](https://github.com/unraid/webgui/blob/6ed056248a1ffa5d99f1bf4339aab43d50bddd68/emhttp/plugins/dynamix/Tools.page#L1-L5)与[原生工具分组示例](https://github.com/unraid/webgui/blob/6ed056248a1ffa5d99f1bf4339aab43d50bddd68/emhttp/plugins/dynamix/UNRAID-OS.page#L1-L4)说明入口的菜单关系。插件只向对应内容区提供 File Station，不做独立站、iframe 或同名覆盖，不重新实现与复制整个 WebGUI。
 
