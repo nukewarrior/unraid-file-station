@@ -14,7 +14,7 @@ try {
   }
 } catch { /* Keep the default theme without requiring storage. */ }
 </script>
-<title>File Station · Unraid 7.4.1 设计评审</title>
+<title>工具 › File Station · Unraid 7.4.1 WebGUI 评审</title>
 <style>
 :root{--ink:#30435a;--secondary:#566a82;--muted:#687b92;--edge:#dbe3ec;--light:#f3f6fa;--shade:#eaf0f5;--hover:#f2f7fc;--active:#e3f1ff;--blue:#0877d9;--danger:#c53e35;--side:240px;--row:38px;--shadow:0 6px 20px #20384f20,0 1px 3px #20384f10;--font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",Arial,sans-serif}
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}body{font:14px/1.48 var(--font);color:var(--ink);letter-spacing:.01em;background:#d9e7f4;display:grid;place-items:center;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
@@ -82,30 +82,12 @@ body.full #app{width:100%;height:100%;border:0;border-radius:0}
 @media(max-width:640px){#dialog .button-set .action{padding:0 7px}#files.grid .line>.name .ellipsis{font-size:13px}.drow:has(.result-parent){min-height:53px}}
 
 /* A second, scoped palette. The original Synology palette above is unchanged. */
-:root{--theme-dot:#0877d9;--theme-menu-selected:#e3f1ff;--theme-menu-ink:#165b91}
 html[data-theme="unraid"]{
   --ink:#232323;--secondary:#494949;--muted:#5c5c5c;--edge:#d9d9d9;
   --light:#f5f5f5;--shade:#ebebeb;--hover:#f1f1ef;--active:#fff0e3;
   --brand-orange:#ff8c2f;--brand-red:#e22828;--accent:#9b3610;--blue:var(--accent);
-  --theme-dot:#e76429;--theme-menu-selected:#fff0e3;--theme-menu-ink:#8d2e0c;
   --danger:#b22f35;--shadow:0 7px 22px #00000021,0 1px 3px #00000011
 }
-.theme-button{min-width:0;padding:0 8px;gap:6px}
-.theme-dot,.theme-sample{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:var(--theme-dot);box-shadow:0 0 0 1px #0002}
-.theme-button .theme-caret,.theme-button .theme-caret .ico{width:12px;height:12px;flex:none}
-.theme-button .theme-compact{display:none;font-size:13px}
-#popup .theme-item{min-height:46px;text-align:left;gap:9px}
-#popup .theme-sample{width:20px;height:20px;box-shadow:inset 0 0 0 1px #0002;background:var(--swatch);border-radius:5px}
-#popup .theme-copy{display:grid;gap:1px;line-height:1.3;padding:4px 0}
-#popup .theme-copy strong{font-weight:600}
-#popup .theme-copy small{padding:0;margin:0}
-#popup .theme-item[aria-checked="true"]{color:var(--theme-menu-ink);background:var(--theme-menu-selected)}
-#popup .theme-item[aria-checked="true"] .theme-tick{color:var(--theme-menu-ink)}
-#popup .theme-tick{width:18px;margin-left:auto}
-#popup .theme-item:not([aria-checked="true"]) .theme-tick{visibility:hidden}
-@media(max-width:920px){.theme-button .theme-name{display:none}.theme-button .theme-compact{display:inline}}
-@media(max-width:460px){#title .mobile-note{display:none!important}.theme-button{padding:0 7px;gap:4px}.theme-button .theme-caret{display:none}}
-@media(max-width:355px){.theme-button{padding:0 6px}.theme-button .theme-dot{display:none}}
 html[data-theme="unraid"] body{background:#ececec}
 html[data-theme="unraid"] body::before{background:linear-gradient(160deg,#f3f3f3 0%,#ededed 52%,#dcdcdc 100%)}
 html[data-theme="unraid"] #app{border-color:#bcbcbc;border-radius:7px;box-shadow:0 18px 65px #24242420,0 3px 8px #24242414}
@@ -119,10 +101,8 @@ html[data-theme="unraid"] #title .version{border-color:#545454;color:#d4d4d4}
 html[data-theme="unraid"] #title :is(.icon,.task-button .ico){color:#f0f0f0}
 html[data-theme="unraid"] #title :is(.mode,.mobile-note){color:#d6d6d6}
 html[data-theme="unraid"] #title .vline{background:#555}
-html[data-theme="unraid"] #title .theme-button{background:#353535;box-shadow:inset 0 0 0 1px #636363}
 html[data-theme="unraid"] #title button:hover:not(:disabled),html[data-theme="unraid"] #title button[aria-expanded=true]{background:#454545;color:white}
 html[data-theme="unraid"] #title button:focus-visible{outline-color:#ffc190}
-html[data-theme="unraid"] #title .theme-dot{background:#ff8c2f;box-shadow:none}
 html[data-theme="unraid"] #title .task-button.on{background:#393939;color:white}
 html[data-theme="unraid"] #title .task-button b,html[data-theme="unraid"] #title .task-button.busy .ico{color:#ffb07a}
 html[data-theme="unraid"] #title .task-button.busy::after{background:#ff8c2f}
@@ -180,7 +160,6 @@ html[data-theme="unraid"] #filterline{color:#763216;background:#fdf0e7;border-co
 html[data-theme="unraid"] :is(#popup,#tasks){border-color:#cdcdcd}
 html[data-theme="unraid"] #popup :is(.menuitem .ico,.menutitle,.menuitem small){color:#5c5c5c}
 html[data-theme="unraid"] #popup .menuitem:disabled .ico{color:#777}
-html[data-theme="unraid"] #popup .menuitem .ico.theme-tick{color:var(--accent)}
 html[data-theme="unraid"] #popup .menuitem:not(:disabled):hover{color:#812d10;background:#fff0e3}
 html[data-theme="unraid"] #info .feature,html[data-theme="unraid"] .box,html[data-theme="unraid"] .editor{background:#f7f7f6!important;border-color:#dedede}
 html[data-theme="unraid"] :is(code,kbd,.label-head,.empty h3,.keyrows>span:nth-child(even)){color:#4a4a4a}
@@ -205,20 +184,150 @@ html[data-theme="unraid"] #toast.bad{background:#812c32}
 html[data-theme="unraid"] #dialog .button-set .action.danger{color:var(--danger)}
 @media(max-width:850px){html[data-theme="unraid"] #app{border:0;border-radius:0}}
 
+
+/* The simulated Unraid host is independent of the File Station palette. */
+html body,html[data-theme="unraid"] body{
+  background:#f1f1f1;display:block;color:var(--ink);overscroll-behavior:none
+}
+html body::before,html[data-theme="unraid"] body::before{display:none}
+#webgui-shell{height:100%;width:100%;display:flex;flex-direction:column;min-width:0;min-height:0;color:#222;background:#f2f2f2}
+#host-top{flex:none;display:flex;align-items:center;gap:16px;height:62px;padding:0 23px;background:#202020;color:#f7f7f7;border-bottom:1px solid #414141}
+.host-brand{display:flex;align-items:center;gap:9px;white-space:nowrap}
+.host-brand strong{font-size:24px;letter-spacing:-.04em;font-weight:680;line-height:1}
+.host-mark{width:27px;height:27px}
+.host-version{margin-left:8px;padding-left:12px;border-left:1px solid #646464;color:#d8d8d8;font-size:13px;font-variant-numeric:tabular-nums}
+.host-spacer{flex:1;min-width:0}
+.host-node{display:flex;align-items:center;gap:7px;font-weight:550;white-space:nowrap}
+.host-node svg{width:15px;height:15px;color:#ff9e61}
+.host-demo{font-size:12px;color:#f2f2f2;border:1px solid #666;background:#333;padding:4px 8px;border-radius:3px;white-space:nowrap}
+#host-navigation{display:flex;align-items:stretch;gap:0;flex:none;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#808080 #2c2c2c;height:43px;padding-left:13px;background:#303030;border-bottom:1px solid #464646;white-space:nowrap}
+#host-navigation .host-tab{height:42px;min-height:42px;padding:0 14px;background:transparent;position:relative;border-radius:0;gap:7px;color:#e9e9e9}
+#host-navigation .host-tab>.ico{width:15px;height:15px}
+#host-navigation .host-tab:hover,#host-navigation .host-tab:active{background:#474747;color:#fff}
+#host-navigation .host-tab[aria-current=page]{background:#444;color:#fff}
+#host-navigation .host-tab[aria-current=page]::after{content:"";position:absolute;bottom:0;left:6px;right:6px;height:3px;background:#ff8c2f}
+#host-navigation .host-tab[aria-current=page]>.ico{color:#ffaf79}
+#host-navigation .host-tab:focus-visible{outline:2px solid #ffb77d;outline-offset:-3px}
+#host-main{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;max-width:1920px;width:100%;margin:0 auto;padding:0 18px 10px}
+#host-crumb{height:42px;display:flex;align-items:center;gap:6px;flex:none;font-size:14px;white-space:nowrap}
+#host-crumb>span.host-region{font-size:12px;color:#565656;border:1px solid #d4d4d4;background:#ececec;padding:2px 7px;border-radius:3px}
+#host-crumb button{min-height:28px;padding:0 7px;color:#353535}
+#host-crumb button:hover{background:#e0e0e0}
+#host-crumb :is(button:focus-visible){outline:2px solid #a83b13}
+#host-crumb>.ico{width:13px;height:13px;color:#797979}
+#host-crumb strong{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#host-content{flex:1;min-height:0;position:relative;min-width:0}
+#host-footer{display:flex;align-items:center;gap:8px;flex:none;min-height:28px;padding:0 18px;background:#e7e7e7;border-top:1px solid #d0d0d0;color:#595959;font-size:12px;white-space:nowrap}
+#host-footer span:first-child{font-weight:620;color:#3f3f3f}
+#host-footer .host-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:#777}
+#host-placeholder{height:100%;overflow:auto;background:#fff;border:1px solid #d7d7d7;padding:24px;min-width:0}
+#host-placeholder h1{margin:0 0 6px;font-size:23px;line-height:1.3;font-weight:670;letter-spacing:-.01em}
+#host-placeholder p{color:#555;max-width:50ch;margin-bottom:16px}
+#host-placeholder .host-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,320px));gap:12px;margin-top:18px}
+#host-placeholder .host-tile{display:flex;align-items:center;justify-content:start;gap:11px;text-align:left;min-height:69px;padding:10px 13px;border:1px solid #d4d4d4;border-radius:5px;background:#f7f7f7;color:#242424;white-space:normal}
+#host-placeholder .host-tile:hover,#host-placeholder .host-tile:active{border-color:#ad481f;background:#fff3e9}
+#host-placeholder .host-tile:focus-visible{outline:2px solid #a83b13}
+#host-placeholder .host-tile :is(svg,.fileico){width:28px;height:28px}
+#host-placeholder .host-tile>svg.ico{color:#8b3a1c}
+#host-placeholder .host-tile span{display:block}
+#host-placeholder .host-tile small{display:block;color:#5b5b5b}
+#host-placeholder .host-tile.back-tools{min-height:33px;margin-top:8px;display:inline-flex}
+#webgui-shell #app{max-height:100%;width:100%;height:100%;border:1px solid var(--edge);border-radius:4px;box-shadow:none;color:var(--ink);min-height:0}
+html[data-theme="unraid"] #webgui-shell #app{border-color:#cfcfcf}
+body.full #host-main{padding-left:0;padding-right:0;max-width:none}
+body.full #host-crumb{padding-left:18px;padding-right:18px}
+#webgui-shell #title{min-height:42px}
+#webgui-shell #title .brand{min-width:0}
+#webgui-shell #title .mode{margin-left:6px}
+#webgui-shell #title .mode .ico{width:14px;height:14px}
+#webgui-shell #title .app-scope{font-size:12px;white-space:nowrap}
+#webgui-shell #title .version{margin-left:2px;padding-left:8px}
+html[data-theme="unraid"] #webgui-shell #title{background:#f1f1f1;color:#262626;border-bottom:1px solid #d2d2d2}
+html[data-theme="unraid"] #webgui-shell #title::after{background:linear-gradient(90deg,#ee552a,#ff8c2f);inset:auto auto -1px 0;width:68px;height:2px}
+html[data-theme="unraid"] #webgui-shell #title :is(.brand,.icon,.task-button,.task-button .ico){color:#282828}
+html[data-theme="unraid"] #webgui-shell #title :is(.version,.mode,.mobile-note){color:#5a5a5a}
+html[data-theme="unraid"] #webgui-shell #title .version{border-color:#d0d0d0}
+html[data-theme="unraid"] #webgui-shell #title .vline{background:#d0d0d0}
+html[data-theme="unraid"] #webgui-shell #title :is(button:hover:not(:disabled),.task-button.on){background:#e5e5e5;color:#2c2c2c}
+html[data-theme="unraid"] #webgui-shell #title :is(.task-button b,.task-button.busy .ico){color:var(--accent)}
+html[data-theme="unraid"] #webgui-shell #title button:focus-visible{outline:2px solid #a83b13}
+#dialog .theme-area{display:grid;gap:8px;border:0;margin:0;padding:0;min-width:0}#dialog .theme-area legend{padding:0 0 8px;font-weight:620}
+#dialog .themes-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#dialog .theme-option{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);justify-content:start;align-items:start;gap:8px;padding:10px;min-width:0}
+#dialog .theme-option>input{margin:3px 0 0}
+#dialog .theme-option>span{min-width:0;line-height:1.35;display:grid;gap:4px}
+#dialog .theme-option .small{color:var(--muted);font-size:12px}
+#dialog .palette-preview{grid-column:1/-1;display:block;height:29px;border:1px solid #cbd0d3;border-radius:4px;background:linear-gradient(to bottom,var(--pre-top) 0 24%,transparent 24%),linear-gradient(90deg,var(--pre-side) 0 27%,var(--pre-row) 27% 75%,var(--pre-rest) 75%);pointer-events:none}
+#dialog .theme-option b{overflow-wrap:anywhere}
+#dialog .theme-option:focus-within{outline:2px solid var(--blue);outline-offset:-2px}
+@media(max-width:850px){
+  #host-top{height:52px;padding:0 12px}
+  #host-main{padding:0 8px 7px}
+  #host-footer{padding:0 8px}
+  #host-crumb{height:36px}
+  #webgui-shell #app{border-radius:3px}
+}
+@media(max-width:640px){
+  #host-top{height:48px;gap:7px}
+  .host-brand strong{font-size:21px}.host-mark{width:22px;height:22px}
+  .host-brand{gap:6px}.host-version{margin-left:4px;padding-left:7px;font-size:11px}
+  .host-node{font-size:12px}.host-node svg{display:none}
+  .host-demo{padding:3px 6px;font-size:11px}
+  #host-navigation{height:37px;padding-left:0}#host-navigation .host-tab{height:36px;min-height:36px;padding:0 8px;gap:4px;font-size:13px}
+  #host-navigation .host-tab>.ico{width:13px;height:13px}
+  #host-main{padding:0 0 4px}#host-crumb{padding:0 8px;height:32px;font-size:13px}
+  #host-crumb .host-region{font-size:11px}
+  #host-footer{min-height:24px;font-size:11px}
+  #host-placeholder{padding:16px}
+  #webgui-shell #app{border-left:0!important;border-right:0!important;border-radius:0}
+  #webgui-shell #title{height:38px;min-height:38px}#webgui-shell #title .app-scope{display:none}
+  #toolbar .file-settings{padding:0 5px;gap:3px}
+  #toolbar .file-settings .ico{display:none}
+}
+@media(max-width:370px){
+  #toolbar{gap:2px;margin-right:6px;margin-left:6px}
+  #toolbar :is(.file-settings,.action){padding:0 5px;font-size:12px}#toolbar .icon{width:24px;min-width:24px}
+  #host-navigation .host-tab>.ico{display:none}
+  #host-crumb .host-region{display:none}
+}
+@media(max-width:329px){#dialog .themes-grid{grid-template-columns:1fr}.host-node{display:none}}
+
 </style>
 </head>
 <body>
-<div id="app">
+
+<div id="webgui-shell">
+ <header id="host-top" aria-label="Unraid 顶栏（模拟）">
+  <div class="host-brand">
+   <svg class="host-mark" aria-hidden="true" viewBox="0 0 28 28"><rect x="1" y="1" width="26" height="26" rx="5" fill="#382b23" stroke="#b15c29"/><path d="M6.5 8.6h15M6.5 14h15M6.5 19.4h15" stroke="#ff9454" stroke-width="1.5" stroke-linecap="round"/><path d="M8 8.6h4M16 14h4M10 19.4h4" stroke="#fdc3a1" stroke-width="2.8" stroke-linecap="round"/></svg>
+   <strong>Unraid</strong><span class="host-version">7.4.1</span>
+  </div>
+  <span class="host-spacer"></span>
+  <span class="host-demo">WebGUI 模拟</span>
+  <span class="host-node"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v7H3zM3 14h18v7H3zM6.5 6.5h.3m-.3 11h.3m5-11h6m-6 11h6"/></svg>Tower</span>
+ </header>
+ <nav id="host-navigation" aria-label="Unraid 全局导航（模拟）"></nav>
+ <main id="host-main" aria-label="Unraid 主内容区">
+  <nav id="host-crumb" aria-label="WebGUI 导航路径"></nav>
+  <div id="host-content">
+
+   <section id="app" aria-label="File Station 文件浏览器">
  <header id="title"></header>
  <div id="layout">
   <aside id="sidebar" aria-label="文件夹导航"><div id="tree"></div><div class="side-foot" id="treefoot"></div><div id="split" role="separator" aria-label="拖动调整侧栏宽度"></div></aside>
   <div id="backdrop" data-act="tree-hide"></div>
-  <main id="main"><div id="nav"></div><div id="toolbar"></div><div id="filterline" hidden></div>
+  <section id="main" aria-label="文件浏览器工作区"><div id="nav"></div><div id="toolbar"></div><div id="filterline" hidden></div>
    <div id="workspace"><div tabindex="0" id="files" aria-label="文件列表"></div><aside id="info" hidden></aside></div>
    <footer id="status"></footer>
-  </main>
+  </section>
   <section id="tasks" aria-label="任务列表" hidden></section>
  </div>
+   </section>
+
+   <section id="host-placeholder" aria-label="模拟的 WebGUI 页面" hidden></section>
+  </div>
+ </main>
+ <footer id="host-footer"><span>Unraid WebGUI</span><span class="host-dot" aria-hidden="true"></span><span>设计原型 · 不连接 NAS</span></footer>
 </div>
 <div id="popup" hidden></div>
 <div id="veil" hidden><section id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogtitle" tabindex="-1"></section></div>
@@ -371,34 +480,78 @@ function drawTree(){const keep=el.tree.scrollTop;
  el.tree.innerHTML=block('fav','star','我的收藏',[...mem].map(node).filter(Boolean).map(n=>treeRow(n,0,true)).join('')||'<div class="tree-empty">点地址栏的星标收藏目录</div>')+block('tower','server','Tower',children(lookup('/mnt')).map(n=>treeRow(n,0)).join('')+treeRow(node(lookup('/boot')),0));
  el.tree.scrollTop=keep;$('#treefoot').innerHTML=ic('server')+'<span>Tower · 模拟设备</span>'}
 
-/* The theme is a display preference, never tied to simulated file state. */
+
+/* The outer WebGUI is a local simulation, never an implementation or a backend route. */
+const host=$('#webgui-shell'),hostNav=$('#host-navigation'),hostCrumb=$('#host-crumb'),hostPlaceholder=$('#host-placeholder');
+const hostTabs=[
+ ['dashboard','仪表板','panel'],['main','主界面','disk'],['shares','共享','share'],
+ ['users','用户','person'],['settings','设置','settings'],['plugins','插件','grid'],
+ ['docker','Docker','doc'],['vms','虚拟机','server'],['apps','应用','grid'],['tools','工具','terminal']
+];
+const hostTitles=Object.fromEntries(hostTabs.map(([key,name])=>[key,name]));
+let hostView='station';
+function drawHostTabs(){
+ hostNav.innerHTML=hostTabs.map(([key,name,icon])=>`<button type="button" class="host-tab" aria-label="Unraid 全局${name}" data-host="${key}" ${key==='tools'?'aria-current="page"':''}>${ic(icon)}<span>${name}</span></button>`).join('');
+}
+function showHost(view, focus=false){
+ if(!['station','native',...hostTabs.map(row=>row[0])].includes(view))return;
+ hostView=view;const hasApp=view==='station',current=hasApp||view==='native'?'tools':view;
+ for(const b of $$('#host-navigation .host-tab')){
+  if(b.dataset.host===current)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+ }
+ const active=hostNav.querySelector('[aria-current=page]');
+ if(active&&(active.offsetLeft<hostNav.scrollLeft||active.offsetLeft+active.offsetWidth>hostNav.scrollLeft+hostNav.clientWidth)){
+  hostNav.scrollLeft=Math.max(0,active.offsetLeft+active.offsetWidth-hostNav.clientWidth);
+ }
+ const back=`<button type="button" data-host="tools" aria-label="返回 Unraid 工具">工具</button>${ic('right')}`;
+ const crumb=hasApp?back+'<strong aria-current="page">File Station</strong>':view==='native'?back+'<strong aria-current="page">原生文件管理器</strong>':'<strong aria-current="page">'+esc(hostTitles[view])+'</strong>';
+ hostCrumb.innerHTML=crumb+'<span class="host-spacer"></span><span class="host-region">WebGUI 内容区</span>';
+ el.app.hidden=!hasApp;hostPlaceholder.hidden=hasApp;
+ if(!hasApp){
+  if(view==='tools'){
+   hostPlaceholder.innerHTML=`<h1 tabindex="-1">工具</h1><p>这是 Unraid 工具页的离线示意。File Station 打开在同一个 WebGUI 的主内容区。</p>
+   <div class="host-tiles">
+    <button type="button" class="host-tile" data-host="station">${fileArt({t:'app'})}<span><b>File Station</b><small>插件文件浏览器 · 打开评审原型</small></span></button>
+    <button type="button" class="host-tile" data-host="native">${ic('folder')}<span><b>原生文件管理器</b><small>保留的原生入口 · 仅示意</small></span></button>
+   </div>`
+  }else{
+   const name=view==='native'?'原生文件管理器':view==='settings'?'Unraid 全局设置':hostTitles[view];
+   const msg=view==='native'?'正式版保留内置文件管理器。这个示意不会打开真实 NAS，也不会访问任何文件。':view==='settings'?'这是 Unraid 自己的全局设置，不是 File Station 设置。文件区的主题只在 File Station 中更改。':'这个栏目由 Unraid WebGUI 提供，在离线原型中只展示页面与导航关系。';
+   hostPlaceholder.innerHTML=`<h1 tabindex="-1">${esc(name)}</h1><p>${esc(msg)}</p><button type="button" class="host-tile back-tools" data-host="tools">${ic('left')}<span>返回工具</span></button>`
+  }
+ }
+ if(focus){
+  if(hasApp)el.files.focus({preventScroll:true});
+  else hostPlaceholder.querySelector('h1')?.focus({preventScroll:true});
+ }
+}
+host.addEventListener('click',e=>{
+ const b=e.target.closest('[data-host]');
+ if(!b)return;
+ e.preventDefault();
+ // Do not leave a dialog visible behind another WebGUI section.
+ if(!el.veil.hidden)return;
+ closePopup();showHost(b.dataset.host,true);
+});
+
+/* The host uses its own CSS, independent of this device-local file-view preference. */
 const palettes={
-  unraid:{name:'Unraid 橙灰',label:'Unraid 橙灰（默认）',hint:'石墨色标题栏 · 橙色高亮',swatch:'linear-gradient(135deg,#282828 38%,#ff8c2f 39%,#f15a2c)'},
-  synology:{name:'群晖蓝',label:'群晖蓝',hint:'保留上一版的蓝白配色',swatch:'linear-gradient(135deg,#f0f5ff 38%,#3188d8 39%,#0877d9)'}
+ unraid:{label:'Unraid 橙灰（默认）',hint:'中性灰 · 橙色高亮',preview:['#494949','#f3f3f3','#ffd9ba','#fff']},
+ synology:{label:'群晖蓝',hint:'群晖风格 · 蓝白配色',preview:['#cde4f6','#f3faff','#cfe7fc','#fff']}
 };
 const currentTheme=()=>document.documentElement.dataset.theme==='synology'?'synology':'unraid';
-function themeControl(){
-  const name=palettes[currentTheme()].name;
-  return `<button id="theme-button" class="theme-button" data-act="themes" aria-haspopup="menu" aria-expanded="false" aria-controls="popup" aria-label="主题：${name}" title="切换主题（当前：${name}）"><span class="theme-dot" aria-hidden="true"></span><span class="theme-name">${name}</span><span class="theme-compact">主题</span><span class="theme-caret" aria-hidden="true">${ic('down')}</span></button>`
-}
 function applyTheme(id){
-  if(!Object.hasOwn(palettes,id))return;
-  document.documentElement.dataset.theme=id;
-  try { window.localStorage.setItem(ufsThemeKey,id); }
-  catch { /* Still switch for this view when storage is unavailable. */ }
-  const b=$('#theme-button'),name=palettes[id].name;
-  b.querySelector('.theme-name').textContent=name;
-  b.setAttribute('aria-label','主题：'+name);
-  b.title='切换主题（当前：'+name+'）';
+ if(!Object.hasOwn(palettes,id))return;
+ document.documentElement.dataset.theme=id;
+ try { window.localStorage.setItem(ufsThemeKey,id); }
+ catch { /* This view still switches when local storage is unavailable. */ }
 }
-function themeMenu(b){
-  const active=currentTheme();
-  const options=Object.entries(palettes).map(([id,p])=>`<button type="button" class="menuitem theme-item" role="menuitemradio" aria-checked="${id===active}" data-act="theme:${id}"><span class="theme-sample" style="--swatch:${p.swatch}" aria-hidden="true"></span><span class="theme-copy"><strong>${esc(p.label)}</strong><small>${esc(p.hint)}</small></span><span class="theme-tick" aria-hidden="true">${ic('check')}</span></button>`).join('');
-  popup(b,titleInMenu('外观主题')+'<div role="menu" aria-label="外观主题">'+options+'</div>','themes');
-  if(showPop==='themes')$('#popup [aria-checked="true"]')?.focus({preventScroll:true});
+function themeFields(){
+ const active=currentTheme();
+ return `<fieldset class="theme-area"><legend>文件浏览器主题</legend><div class="themes-grid">${Object.entries(palettes).map(([id,p])=>`<label class="choice theme-option"><input type="radio" name="file-theme" value="${id}" ${checked(id===active)}><span><b>${p.label}</b><small class="small">${p.hint}</small></span><i class="palette-preview" style="--pre-top:${p.preview[0]};--pre-side:${p.preview[1]};--pre-row:${p.preview[2]};--pre-rest:${p.preview[3]}" aria-hidden="true"></i></label>`).join('')}</div><span class="small">仅更改 File Station 工作区，不改变 Unraid 顶栏、导航和全局设置。</span></fieldset>`
 }
 
-function title(){el.title.innerHTML=`${ib('tree','menu','显示文件夹树','mobile-only')}<div class="brand"><svg class="unraid-mark" aria-hidden="true" viewBox="0 0 28 28"><rect x="1" y="1" width="26" height="26" rx="5" fill="#3b302a" stroke="#a75630"/><path d="M5.5 10.5h4.8l1.8 2h10.4v7.4a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5z" fill="#ff8c2f"/><path d="M8.2 15.9h5.3m-5.3 2.8h8" stroke="#633016" stroke-width="1.15" stroke-linecap="round"/></svg>${fileArt({t:'app'})}File Station</div><span class="version">Unraid 7.4.1</span><div class="grow"></div><span class="mode">${ic('cloudOff')}离线原型<span> · 示例数据</span></span><span class="mobile-note mobile-only">离线原型</span>${themeControl()}<button class="task-button" data-act="tasks" id="taskbutton" aria-label="任务列表" title="任务列表">${ic('tasks')}<span>任务列表</span><b></b></button><span class="vline"></span>${ib('reset','reset','重置演示')}${ib('help','help','原型说明与快捷键')}<span id="maximize">${ib('max',document.body.classList.contains('full')?'min':'max','切换最大化')}</span>`;updateTaskButton()}
+function title(){el.title.innerHTML=`${ib('tree','menu','显示文件夹树','mobile-only')}<div class="brand"><svg class="unraid-mark" aria-hidden="true" viewBox="0 0 28 28"><rect x="1" y="1" width="26" height="26" rx="5" fill="#3b302a" stroke="#a75630"/><path d="M5.5 10.5h4.8l1.8 2h10.4v7.4a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5z" fill="#ff8c2f"/><path d="M8.2 15.9h5.3m-5.3 2.8h8" stroke="#633016" stroke-width="1.15" stroke-linecap="round"/></svg>${fileArt({t:'app'})}File Station</div><span class="version app-scope">文件工作区</span><div class="grow"></div><span class="mode">${ic('cloudOff')}模拟文件</span><button class="task-button" data-act="tasks" id="taskbutton" aria-label="任务列表" title="任务列表">${ic('tasks')}<span>任务列表</span><b></b></button><span class="vline"></span>${ib('reset','reset','重置演示')}${ib('help','help','原型说明与快捷键')}<span id="maximize">${ib('max',document.body.classList.contains('full')?'min':'max',document.body.classList.contains('full')?'恢复内容区边距':'放宽文件工作区')}</span>`;updateTaskButton()}
 function drawNav(){const n=current();const trail=lineage(n).map(k=>`<button data-act="goto:${k.id}" data-crumb="${k.id}" data-drop="${k.id}" title="${esc(full(k))}">${esc(k.name)}</button>`).join(ic('right'));
  el.nav.innerHTML=`<div class="nav-arrows">${ib('back','left','后退','',nav.at===0)}${ib('forward','right','前进','',nav.at>=nav.list.length-1)}${ib('up','back','上一级','',!n.p)}${ib('refresh','refresh','刷新当前目录')}</div>
  <div id="address"><div class="crumbs" title="单击空白处输入路径 · 右键查看路径">${trail}</div>${ib('addr','edit','输入路径','hide-small')}${ib('pin:'+n.id,'star',mem.has(n.id)?'取消收藏':'收藏此目录','pin '+(mem.has(n.id)?'active':''))}</div>
@@ -406,7 +559,7 @@ function drawNav(){const n=current();const trail=lineage(n).map(k=>`<button data
  $('.crumbs').scrollLeft=$('.crumbs').scrollWidth}
 function addressEdit(){let addr=$('#address');addr.innerHTML='<input id="pathbox" aria-label="输入绝对路径" value="'+esc(full(current()))+'">'+ib('path-apply','right','打开路径')+ib('path-cancel','close','放弃输入');$('#pathbox').select()}
 function addressApply(){const n=byPath(tidy($('#pathbox').value));if(n){showDir(n.id);drawNav()}else guarded('无效路径。试试 /mnt/user/Media')}
-function drawControls(){el.toolbar.innerHTML=`${dropBtn('new-menu','新增',!writable(current())||stale)}${dropBtn('upload-menu','上传',!writable(current())||stale)}${dropBtn('actions','操作')}${dropBtn('tools','工具')}${btn('prefs','设置','hide-small')}<div class="grow"></div>${clip?ib('paste','paste','粘贴到此目录','on mobile-optional',!writable(current())||stale):''}
+function drawControls(){el.toolbar.innerHTML=`${dropBtn('new-menu','新增',!writable(current())||stale)}${dropBtn('upload-menu','上传',!writable(current())||stale)}${dropBtn('actions','操作')}${dropBtn('tools','工具')}<button class="action file-settings" data-act="prefs" aria-label="文件浏览器设置" title="文件浏览器设置">${ic('settings')}设置</button><div class="grow"></div>${clip?ib('paste','paste','粘贴到此目录','on mobile-optional',!writable(current())||stale):''}
  <div class="segment">${ib('list','list','列表视图',!prefs.grid?'on':'')}${ib('grid','grid','图标视图',prefs.grid?'on':'')}</div>${ib('switchview',prefs.grid?'list':'grid','切换视图','mobile-only mobile-view')}<span class="vline"></span>${ib('sort','sort','排序和筛选')}${ib('info','panel','详细信息',showInfo?'on':'')}`}
 function locationBadge(n){if(!n.devs.length)return '—';const d=n.devs[0],more=n.devs.length-1;
  return `<button data-act="loc:${n.id}" title="${esc('查看位置：'+n.devs.join(', '))}">${ic(n.locked?'lock':d==='disk2'?'unlock':'disk')}<span class="ellipsis">${esc(d)}</span>${more?`<span class="more">+${more}</span>`:''}</button>`}
@@ -442,7 +595,7 @@ function draw(){title();drawTree();drawNav();drawControls();drawList();drawInfo(
 /* 只有演示状态。对话框和菜单共享一套键盘焦点管理。 */
 let handlers={},pendingActions={},popupOrigin;
 function hideDialog(){
- el.veil.hidden=true;el.app.inert=false;el.dialog.innerHTML='';onForm=onExit=null;handlers={};
+ el.veil.hidden=true;host.inert=false;el.dialog.innerHTML='';onForm=onExit=null;handlers={};
  if(prevFocus?.isConnected)prevFocus.focus({preventScroll:true});else el.files.focus({preventScroll:true});
 }
 function dismiss(){if(onExit&&onExit()===false)return;hideDialog()}
@@ -454,7 +607,7 @@ function dialog(heading,inside,opts={}){
  el.dialog.innerHTML=`<header>${ic(icon)}<h2 id="dialogtitle" class="ellipsis">${esc(heading)}</h2>${expand?ib('dlg-max','max','切换窗口大小'):''}${ib('dismiss','close','关闭窗口')}</header>
  <div class="body">${inside}<div role="alert" id="err" class="msg-error"></div></div>
  <footer>${extra}${btn('dismiss',ok?cancel:'关闭')}${ok?btn('accept',ok,red?'red':'primary'):''}</footer>`;
- el.veil.hidden=false;el.app.inert=true;el.dialog.querySelector('.body').scrollTop=0;
+ el.veil.hidden=false;host.inert=true;el.dialog.querySelector('.body').scrollTop=0;
  const first=el.dialog.querySelector('[autofocus]')||el.dialog.querySelector('footer [data-act=dismiss]')||el.dialog;first.focus({preventScroll:true});
 }
 function item(act,label,icon='',hint='',off=false,danger=false){
@@ -563,13 +716,13 @@ function searchPopup(origin){
  const f={q:$('#pattern').value.trim(),ext:$('#exts').value.trim(),type:$('#stype').value,date:$('#since').value,size:v.value,recursive:$('#recursive').checked||folders.length>0,folders};closePopup();setFilter(f)}})
 }
 function settings(){
- dialog('设置',`<div class="form"><b>文件列表</b>${line('dense','紧凑行距',prefs.compact)}${line('dotfiles','显示以点开头的隐藏项目',prefs.hidden)}${line('agePref','显示相对修改时间',prefs.age)}
- <hr><b>演示环境</b>${note('文件、设备和任务全部是虚拟的。刷新会恢复示例数据；只有标题栏选定的主题记在此浏览器，不会同步到 NAS。')}
- <div class="folder-actions">${btn('timeout',stale?'恢复模拟会话':'模拟会话失效')}${btn('reset','重置演示')}</div></div>`,{icon:'settings',ok:'应用',onSubmit:()=>{prefs.compact=$('#dense').checked;prefs.hidden=$('#dotfiles').checked;prefs.age=$('#agePref').checked;document.body.classList.toggle('compact',prefs.compact);hideDialog();draw()},actions:{timeout:()=>{stale=!stale;hideDialog();draw();if(!stale)runPump();toast(stale?'会话失效，模拟任务已暂停。':'模拟会话已恢复。',stale)}}})
+ dialog('文件浏览器设置',`<div class="form">${themeFields()}<hr><b>文件列表</b>${line('dense','紧凑行距',prefs.compact)}${line('dotfiles','显示以点开头的隐藏项目',prefs.hidden)}${line('agePref','显示相对修改时间',prefs.age)}
+ <hr><b>演示环境</b>${note('文件、设备和任务全部是虚拟的。刷新会恢复示例数据；只有在这里应用的主题记在此浏览器，不会同步到 NAS。')}
+ <div class="folder-actions">${btn('timeout',stale?'恢复模拟会话':'模拟会话失效')}${btn('reset','重置演示')}</div></div>`,{icon:'settings',ok:'应用',onSubmit:()=>{prefs.compact=$('#dense').checked;prefs.hidden=$('#dotfiles').checked;prefs.age=$('#agePref').checked;const appearance=$('input[name="file-theme"]:checked');if(appearance)applyTheme(appearance.value);document.body.classList.toggle('compact',prefs.compact);hideDialog();draw();$('#toolbar [data-act=prefs]')?.focus({preventScroll:true})},actions:{timeout:()=>{stale=!stale;hideDialog();draw();if(!stale)runPump();toast(stale?'会话失效，模拟任务已暂停。':'模拟会话已恢复。',stale)}}})
 }
 function resetDialog(){dialog('重置演示？',note('示例文件、任务、收藏和列表设置都会还原，主题保留。不会访问你的服务器。','caution'),{ok:'重置',icon:'reset',onSubmit:()=>{hideDialog();sample();document.body.className='';el.app.className='';document.documentElement.style.removeProperty('--side');el.files.scrollTop=el.files.scrollLeft=el.tree.scrollTop=0;draw();toast('已恢复示例数据')}})}
 function helpDialog(){
- dialog('试用指南',`<div class="help">${note('这是 Unraid 7.4.1 的界面评审原型，不是安装包。标题栏可切换 Unraid 橙灰和群晖蓝；关闭或刷新后演示还原，只保留浏览器中的主题选择。')}
+ dialog('试用指南',`<div class="help">${note('这是 Unraid 7.4.1 的界面评审原型，不是安装包。打开文件浏览器自己的“设置”可切换 Unraid 橙灰和群晖蓝，外层 WebGUI 不变。刷新会还原演示数据，只保留此浏览器的主题。')}
  <h3>从 Media 开始</h3><ol><li>双击“电影”进入目录；点击上方路径的 Media 返回。单击地址栏空白处可直接输入路径。</li>
  <li>选中“湖畔日记.jpg”，点“操作 → 复制到…”，将目标改为“待整理”，试试同名处理与任务列表。也可以直接拖到目标文件夹。</li>
  <li>点“电影”的位置列，选择 disk2 上的“仅删除此位置…”，检查确认框里的完整路径，点取消退出。</li>
@@ -822,8 +975,6 @@ function dispatch(act,b=null){
   if(cmd==='reset')return resetDialog();
   if(Object.hasOwn(handlers,cmd))return handlers[cmd]();return
  }
- if(cmd==='themes')return themeMenu(b);
- if(cmd==='theme'){const previous=popupOrigin;closePopup();applyTheme(arg);previous?.focus({preventScroll:true});return}
  if(['actions','new-menu','upload-menu','tools','sort'].includes(act))return menuOptions(act,b);
  if(cmd==='advanced')return searchPopup($('#searchbar [data-act="advanced"]'));
  if(Object.hasOwn(pendingActions,cmd))return pendingActions[cmd]();
@@ -870,7 +1021,7 @@ function dispatch(act,b=null){
 document.addEventListener('pointerdown',e=>{
  const t=e.target;if(!el.veil.hidden)return;
  if(!el.popup.hidden&&!el.popup.contains(t)&&!popupOrigin?.contains(t))closePopup();
- if(showTask&&!el.tasks.contains(t)&&!t.closest('[data-act=tasks],[data-act=themes]')&&!(showPop==='themes'&&el.popup.contains(t))){showTask=false;drawJobs()}
+ if(showTask&&!el.tasks.contains(t)&&!t.closest('[data-act=tasks],[data-host],[data-act=prefs]')){showTask=false;drawJobs()}
 });
 document.addEventListener('click',e=>{
  const target=e.target,b=target.closest('[data-act]');
@@ -923,10 +1074,10 @@ document.addEventListener('keydown',e=>{
  if(!el.popup.hidden){
   if(k==='Escape'){const prev=popupOrigin;closePopup();prev?.focus();return}
   if(k==='Enter'&&showPop==='search-form'&&form)return use(()=>dispatch('go-search'));
-  const opts=$$('#popup .menuitem:enabled');if(opts.length&&showPop==='themes'&&(k==='Home'||k==='End'))return use(()=>opts[k==='Home'?0:opts.length-1].focus());
-  if(opts.length&&(k==='ArrowDown'||k==='ArrowUp'))return use(()=>opts[(opts.indexOf(t)+(k==='ArrowDown'?1:-1)+opts.length)%opts.length].focus());
+  const opts=$$('#popup .menuitem:enabled');if(opts.length&&(k==='ArrowDown'||k==='ArrowUp'))return use(()=>opts[(opts.indexOf(t)+(k==='ArrowDown'?1:-1)+opts.length)%opts.length].focus());
   if(k==='Tab'&&showPop!=='search-form')closePopup();return
  }
+ if(hostView!=='station'||(!el.app.contains(t)&&t!==document.body))return;
  if(k==='Escape')return use(()=>{
   if(showTask){showTask=false;drawJobs()}else if($('#pathbox'))drawNav();else if(el.app.classList.contains('tree-visible'))el.app.classList.remove('tree-visible');
   else if(t.id==='search'&&haveFilter())setFilter(emptyFilter());else selectAll(false)
@@ -967,8 +1118,8 @@ document.addEventListener('drop',e=>{
 const split=$('#split');
 split.addEventListener('pointerdown',e=>{split.setPointerCapture(e.pointerId);e.preventDefault()});
 split.addEventListener('pointermove',e=>{if(!split.hasPointerCapture(e.pointerId))return;const x=e.clientX-$('#sidebar').getBoundingClientRect().left;document.documentElement.style.setProperty('--side',Math.max(170,Math.min(380,x,innerWidth*.38))+'px')});
-window.addEventListener('resize',closePopup);
-sample();draw();
+window.addEventListener('resize',()=>{closePopup();showHost(hostView)});
+sample();draw();drawHostTabs();showHost('station');
 </script>
 </body>
 </html>
