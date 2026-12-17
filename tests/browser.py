@@ -46,7 +46,7 @@ class Simulation:
         for i in range(264):(self.lab/f'Big/{i}.txt').touch()
         self.blob=None;self.native_change=False
         self.failures=[];self.counts=Counter()
-        self.listed=[]
+        self.listed=[];self.scope_calls=[]
         self.list_override={};self.active=None;self.jobs=None
         self.station=host.page('Tools/UFSFileStation')
         self.upstream=host.page('Tools')
@@ -72,7 +72,16 @@ class Simulation:
         data=parse_qs(req.post_data or '',keep_blank_values=True)
         mime='text/html; charset=utf-8'
         status=200
-        if path==CONTROL:
+        if path==SCOPE:
+            assert req.method=='POST' and data['csrf_token']==[CSRF]
+            op=data.pop('op')[0];data.pop('csrf_token')
+            assert op in ['shares','verify']
+            fields={k:v[0] for k,v in data.items()}
+            if op=='verify':
+                assert all(p.startswith('/mnt/user/') for p,kind in json.loads(fields['items']))
+            self.scope_calls.append(op);self.counts['scope-'+op]+=1
+            mime='application/json';body=json.dumps(self.host.scoped(op,**fields))
+        elif path==CONTROL:
             mode=data['mode'][0]
             assert req.method=='POST' and mode in ['read','jobs','calc','edit'],(path,mode,'write not permitted')
             assert data['csrf_token']==[CSRF]
@@ -106,7 +115,7 @@ class Simulation:
             elif path==BROWSE:
                 p=unquote(query['dir'][0])
                 assert query['path']==['Tools/Browse'],query
-                assert not '..' in p and (p.startswith('/mnt') or p.startswith('/boot'))
+                assert not '..' in p and p.startswith('/mnt/user/'),p
                 self.listed.append(p)
                 if p in self.list_override:
                     status,body=self.list_override[p]
@@ -209,7 +218,7 @@ class Simulation:
         assert p.locator('#frame [data-act=prefs]').count()==1
         expect(p.locator('#title [data-act=prefs]')).to_have_count(0)
         expect(p.locator('#toolbar [data-act=prefs]')).to_be_visible()
-        assert list(dict.fromkeys(self.listed))==['/mnt','/mnt/user',SAMPLE],self.listed
+        assert list(dict.fromkeys(self.listed))==[ALTERNATE,'/mnt/user/SyntheticExtra',SAMPLE],self.listed
         self.row('<img alt=unsafe>.txt').wait_for()
         expect(p.locator('#files img')).to_have_count(0)
         expect(self.row('literal &amp;.txt')).to_have_count(1)
@@ -262,7 +271,7 @@ class Simulation:
         self.click('up','#nav');self.ready(SAMPLE)
         self.go(SAMPLE+'/百分比%20')
         self.row('百分号.txt').wait_for()
-        expect(p.locator('#title .top-native')).to_have_attribute('href',ORIGIN+NATIVE+'?dir=/mnt')
+        expect(p.locator('#title .top-native')).to_have_attribute('href',ORIGIN+NATIVE+'?dir=%2Fmnt%2Fuser')
         self.go(SAMPLE+'/Big')
         expect(p.locator('.drow')).to_have_count(250)
         p.locator('#all').check()
@@ -313,7 +322,7 @@ class Simulation:
 
     def location(self):
         p=self.p
-        for name in ['link','stale','blocked.txt']:
+        for name in ['link','stale','outside-link','blocked.txt']:
             self.row(name).locator('.name').dblclick()
             expect(p.locator('#dialogtitle')).to_have_text('属性')
             self.close()
@@ -323,37 +332,71 @@ class Simulation:
         self.row('duplicate.bin').locator('.name').dblclick()
         expect(p.locator('#dialogtitle')).to_have_text('设备位置')
         expect(p.locator('#dialog .place-row')).to_have_count(2)
-        self.click('locate1','#dialog')
-        expect(p.locator('#err')).to_contain_text('没有在目标盘核实该项')
-        self.close()
-        self.row('Movies').locator('.dev button').click()
-        expect(p.locator('#dialog .place-row').nth(1)).to_contain_text('/mnt/disk2/Lab/Movies')
+        expect(p.locator('#dialog')).to_contain_text('不会跳转到物理盘')
+        expect(p.locator('#dialog')).not_to_contain_text('/mnt/disk')
+        expect(p.locator('#dialog [data-act^=locate]')).to_have_count(0)
         self.close()
         self.go(SAMPLE+'/Movies/Sub')
         self.row('video.mkv').locator('.dev button').click()
-        expect(p.locator('#dialog .place-row').nth(1)).to_contain_text('/mnt/disk2/Lab/Movies/Sub/video.mkv')
-        self.click('locate1','#dialog')
-        self.ready('/mnt/disk2/Lab/Movies/Sub')
-        expect(self.row('video.mkv')).to_have_attribute('aria-selected','true')
-        self.action('path')
-        expect(p.locator('#path-value')).to_have_value('/mnt/disk2/Lab/Movies/Sub/video.mkv')
+        expect(p.locator('#dialog .place-row').nth(1)).to_contain_text('disk2')
         self.close()
         self.go('/mnt/user/Exclusive')
         expect(p.locator('#filterline')).to_contain_text('独占共享')
         expect(p.locator('#toolbar [data-act=new]')).to_be_disabled()
         self.row('data.txt').wait_for()
-        self.go('/boot')
-        expect(p.locator('#filterline')).to_contain_text('启动盘')
-        expect(p.locator('#toolbar [data-act=upload]')).to_be_disabled()
         self.go(SAMPLE)
         self.click('addr','#nav')
+        before=(len(self.listed),len(self.scope_calls))
         p.locator('#pathbox').fill('/mnt/disk3')
         p.locator('#pathbox').press('Enter')
-        expect(p.locator('#filterline.problem')).to_contain_text('已锁定')
-        assert '/mnt/disk3' not in self.listed
-        self.click('refresh','#filterline')
-        self.ready(SAMPLE)
-        print('PASS: complete LOCATION prefix + row, missing physical twin, lock, symlink, exclusive share and /boot')
+        expect(p.locator('#toast')).to_contain_text('只开放用户共享')
+        assert before==(len(self.listed),len(self.scope_calls))
+        p.locator('#pathbox').press('Escape')
+        print('PASS: LOCATION metadata only, zero physical jumps, lock and links, genuine exclusive share only read')
+
+    def scope_ui(self):
+        p=self.p
+        root='/mnt/user'
+        t=p.locator('#tree')
+        expect(t.locator('.tree-label')).to_have_text(['我的收藏','用户共享'])
+        expect(t.locator('.t-open')).to_have_text(['Exclusive','Lab','Projects'])
+        expect(p.locator('.drow')).to_have_count(3)
+        expect(p.locator('#nav .crumbs button')).to_have_count(1)
+        expect(p.locator('#toolbar [data-act=new]')).to_be_disabled()
+        expect(t).not_to_contain_text('本机')
+        expect(t).not_to_contain_text('挂载目录')
+        self.capture('shared-home')
+        p.goto(ORIGIN+STATION+'?dir='+quote('/mnt/disk1/Lab',safe=''))
+        self.ready(root)
+        expect(self.row('Lab')).to_be_visible()
+        assert not self.listed
+        p.goto(ORIGIN+STATION+'?dir='+quote(ALTERNATE,safe=''))
+        self.ready(ALTERNATE)
+        self.click('up','#nav')
+        self.ready(root)
+        # The catalog follows live Unraid state and the actual filesystem;
+        # it excludes ordinary links and unregistered or absent entries.
+        state=self.host.web/'state/shares.ini'
+        data=state.read_text()
+        label='SyntheticExtra'
+        location=self.host.base/'data/mnt/user'/label
+        location.mkdir()
+        state.write_text(data+'['+label+']\nexclusive="no"\n')
+        self.click('refresh','#nav')
+        expect(self.row(label)).to_be_visible()
+        self.row(label).locator('.name').dblclick()
+        self.ready(root+'/'+label)
+        self.click('pin:'+quote(root+'/'+label,safe=''),'#nav')
+        expect(t.locator('.unpin')).to_have_count(1)
+        state.write_text(data)
+        location.rmdir()
+        self.click('up','#nav')
+        self.ready(root)
+        expect(self.row(label)).to_have_count(0)
+        expect(t.locator('.unpin')).to_have_count(0)
+        p.goto(ORIGIN+STATION)
+        self.ready(root)
+        print('PASS: share-only tree and home, dynamic catalog, removed pin, scoped deep links and root up boundary')
 
     def delegation(self):
         p=self.p
@@ -451,12 +494,21 @@ class Simulation:
     def protection(self):
         p=self.p
         self.select('a2.txt')
-        for dest,code,opened in [('/mnt/disk1/Lab','混用',False),(SAMPLE,'来源目录',False),
-             (SAMPLE+'/Conflict','同名',True),('/mnt/user/Exclusive','混用',False),
+        for dest,code,opened in [('/mnt/disk1/Lab','普通用户共享',False),('/mnt/user0/Lab','普通用户共享',False),
+             ('/boot','普通用户共享',False),('/mnt/user','普通用户共享',False),(SAMPLE,'来源目录',False),
+             (SAMPLE+'/Conflict','同名',True),('/mnt/user/Exclusive','普通用户共享',False),
              (SAMPLE+'/link','链接不可核实',True)]:
             self.action('copy')
             p.locator('#destination').fill(dest)
             self.denied(code,opened)
+        self.action('copy')
+        expect(p.locator('#target-tree [data-act^=dest]').first).to_be_visible()
+        p.locator('#destination').fill('/mnt/disk1/Lab')
+        n=(len(self.listed),len(self.scope_calls))
+        self.click('target-open','#dialog')
+        expect(p.locator('#target-tree')).to_contain_text('只开放用户共享')
+        assert n==(len(self.listed),len(self.scope_calls))
+        self.close()
         self.select('Movies')
         self.action('copy')
         p.locator('#destination').fill(SAMPLE+'/Movies/Sub')
@@ -480,7 +532,7 @@ class Simulation:
         self.click('refresh','#nav');self.ready(SAMPLE)
         native=self.host.base/'file.manager.jobs'
         active=self.host.base/'file.manager.active'
-        job={'source':'/mnt/disk2/test\r/mnt/disk2/test2','target':'/mnt/disk2/TestTarget','task':'Pending <tag>', 'action':3,'title':'Copy'}
+        job={'source':SAMPLE+'/test\r'+SAMPLE+'/test2','target':SAMPLE+'/TestTarget','task':'Pending <tag>', 'action':3,'title':'Copy'}
         native.write_text(json.dumps(job)+'\n')
         active.write_text(json.dumps(job))
         self.click('tasks','#title')
@@ -508,7 +560,7 @@ class Simulation:
         self.denied('任务响应未知')
         self.jobs=None
         self.click('tasks','#title')
-        expect(p.locator('#tasks')).to_contain_text('没有读到活动')
+        expect(p.locator('#tasks')).to_contain_text('没有读到可显示的用户共享任务')
         self.click('tasks','#tasks')
         assert len(self.ctx.pages)==1 and not self.failures
         print('PASS: mixed paths, nesting, conflict, stale identity, queue/active interference, unconfirmed status → closed')
@@ -548,7 +600,7 @@ class Simulation:
         for k in ['directory','refresh','calc','text','image','tasks','nativeDialog','location','downloadRequest']:
             assert diag['checks'][k]>0,(k,diag)
         assert diag['checks']['nativeDialog']==11,diag
-        for k in ['conflict','mixed','session','format','busy','stale','nested','location','tasks']:
+        for k in ['conflict','mixed','session','format','busy','stale','nested','path','tasks']:
             assert diag['failures'][k]>0,(k,diag)
         for secret in [CSRF,'/mnt','Lab','disk1','disk2','a2.txt','agent','ufs.invalid','127.0.0.1','nobody','Pending','second line']:
             assert secret not in json.dumps(diag)
@@ -560,7 +612,7 @@ class Simulation:
         self.close()
         self.setting(True,'synology')
         p.reload()
-        self.ready('/mnt')
+        self.ready('/mnt/user')
         expect(p.locator('#frame')).to_have_attribute('data-theme','synology')
         expect(p.locator('#title .mode')).to_have_text('只读浏览')
         assert p.evaluate("Object.keys(localStorage).sort()")==['unraid-file-station.theme.v1']
@@ -582,7 +634,7 @@ class Simulation:
         self.station=page
         p.add_init_script("Object.defineProperty(window, 'localStorage', {get(){throw new Error('No storage')}})")
         p.reload()
-        self.ready('/mnt')
+        self.ready('/mnt/user')
         expect(p.locator('#frame')).to_have_attribute('data-theme','unraid')
         self.setting(False,'synology')
         print('PASS: reload resets staging; unknown version / missing CSRF → no file calls; no storage fallback')
@@ -604,7 +656,9 @@ class Simulation:
             if w<=820:
                 self.click('tree','#title')
                 expect(p.locator('#frame.tree-visible')).to_have_count(1)
-                self.click('go:'+quote('/mnt/user',safe=''),'#tree')
+                self.click('go:'+quote(ALTERNATE,safe=''),'#tree')
+                self.ready(ALTERNATE)
+                self.click('up','#nav')
                 self.ready('/mnt/user')
                 expect(p.locator('#frame.tree-visible')).to_have_count(0)
                 self.row('Lab').locator('.name').dblclick();self.ready(SAMPLE)
@@ -661,11 +715,12 @@ class Simulation:
         expect(second.locator('#files')).to_have_attribute('aria-busy','false')
         for tab in [p,second]:
             tab.locator('#title #taskbutton').click()
-            expect(tab.locator('#tasks')).to_contain_text('Other')
+            expect(tab.locator('#tasks')).to_contain_text('没有读到可显示的用户共享任务')
+            expect(tab.locator('#tasks')).not_to_contain_text('Other')
             assert tab.evaluate('window.fixtureSubscriberStarts')==0
         second.reload()
         second.locator('#title #taskbutton').click()
-        expect(second.locator('#tasks')).to_contain_text('Other')
+        expect(second.locator('#tasks')).to_contain_text('没有读到可显示的用户共享任务')
         second.close()
         self.click('tasks','#tasks')
         assert q.read_text()==json.dumps(job)+'\n'
@@ -674,9 +729,8 @@ class Simulation:
 
     def smoke(self):
         p=self.page()
-        self.ready('/mnt')
-        self.row('user').locator('.name').dblclick()
         self.ready('/mnt/user')
+        self.scope_ui()
         self.row('Lab').locator('.name').dblclick()
         self.ready(SAMPLE)
         self.capture('start')

@@ -3,6 +3,7 @@ const root = document.getElementById('ufs-station');
 if (!root || root.shadowRoot || !root.attachShadow || !/^https?:$/.test(location.protocol)) return;
 const VERSION = '__VERSION__';
 const ORIGIN = location.origin;
+const USER_ROOT = '/mnt/user';
 const ufsThemeKey = 'unraid-file-station.theme.v1';
 const LIMIT = {listing:48*1024*1024, rows:30000, page:250, tree:400, batch:100, handoff:10, depth:32};
 const diagnostics = {format:1, build:VERSION, os:'unknown', checks:{}, failures:{}};
@@ -21,11 +22,10 @@ function complaint(e) {
 function passed(key) { diagnostics.checks[key] = (diagnostics.checks[key] || 0) + 1; }
 let context;
 try { context = JSON.parse(root.dataset.context); } catch { context = null; }
-const compatible = context?.release === '7.4.1' && Array.isArray(context.shares) && Array.isArray(context.devices);
+const compatible = context?.release === '7.4.1' && Array.isArray(context.devices);
 const shares = new Map(), devices = new Map();
 if (compatible) {
     diagnostics.os = '7.4.1';
-    for (const [share, exclusive, pool] of context.shares) shares.set(share, {exclusive, pool});
     for (const [disk, lock, status] of context.devices) devices.set(disk, {lock, status});
 }
 const allowedOwners = new Set((compatible && Array.isArray(context.owners) ? context.owners : [])
@@ -33,8 +33,8 @@ const allowedOwners = new Set((compatible && Array.isArray(context.owners) ? con
 const permissionLevels = {'':'请选择…','-rwx':'无访问权限','-wx+r':'只读','-x+rw':'读写'};
 const permissionParts = [['u','owner','所有者'],['g','group','用户组'],['o','other','其他人']];
 const state = {
-    dir:'/mnt', rows:[], visible:[], selected:new Set(), anchor:null, focus:null,
-    dirs:new Map(), expanded:new Set(['/mnt']), favorites:new Set(), collapsed:new Set(),
+    dir:USER_ROOT, rows:[], visible:[], selected:new Set(), anchor:null, focus:null,
+    dirs:new Map(), expanded:new Set([USER_ROOT]), favorites:new Set(), collapsed:new Set(),
     history:[], at:-1, busy:false, message:'', failed:false, access:false,
     treeLoads:new Map(), clip:null, drag:null,
     order:'name', sign:1, pref:{grid:false, age:false, compact:false, first:true, info:false},
@@ -42,41 +42,41 @@ const state = {
 };
 const collate = new Intl.Collator('zh-CN',{numeric:true, sensitivity:'base'});
 const nameOf = p => p.split('/').at(-1);
-const parentOf = p => p === '/boot' || p === '/mnt' ? '' : p.slice(0,p.lastIndexOf('/'));
-const isShareRoot = p => /^\/mnt\/(?:user|user0|rootshare)$/.test(p);
+const fsParent = p => p.slice(0,p.lastIndexOf('/'));
+const parentOf = p => p===USER_ROOT?'':fsParent(p);
 const within = (p, base) => p === base || p.startsWith(base + '/');
-const userPath = p => within(p, '/mnt/user');
+const userPath = p => typeof p==='string' && within(p,USER_ROOT);
 const isDir = row => !!row?.dir;
 const pathKey = p => encodeURIComponent(p);
-const pathReadable = p => typeof p === 'string' && /^\/(?:mnt|boot)(?:\/|$)/.test(p) &&
-    !/[\u0000-\u001f\u007f\ufffd]/u.test(p) && p.length <= 4096 &&
-    p.slice(1).split('/').every(c => c && c !== '.' && c !== '..');
-const transferable = p => pathReadable(p) && !/[<>\\\u202a-\u202e\u2066-\u2069]/u.test(p)
-    && !/(?:%[a-f\d]{2}|&#34;)/i.test(p) && p.split('/').every(x=>x===x.trim());
+const sharedName = p => p.split('/')[3];
+const pathForm = p => typeof p==='string' && p.startsWith('/') &&
+    !/[\u0000-\u001f\u007f\ufffd]/u.test(p) && p.length<=4096 &&
+    p.slice(1).split('/').every(c=>c && c!=='.' && c!=='..' && new TextEncoder().encode(c).length<=255);
+const pathReadable = p => userPath(p) && pathForm(p);
+const unambiguous = p => !/[<>\\\u202a-\u202e\u2066-\u2069]/u.test(p) &&
+    !/(?:%[a-f\d]{2}|&#34;)/i.test(p) && p.split('/').every(x=>x===x.trim());
+const transferable = p => pathReadable(p) && unambiguous(p);
+const depthOK = p => p.split('/').length-1<=LIMIT.depth;
+const knownSharePath = p => pathReadable(p) && depthOK(p) && shares.has(sharedName(p));
 function nativeURL(p) {
-    insist(transferable(p),'address','此路径无法无损地交给原生页面。请从原生文件管理器逐级进入。');
+    insist(transferable(p) && depthOK(p),'address','此路径无法无损地交给原生页面。请从原生文件管理器逐级进入。');
     const url = new URL('/Tools/Browse', ORIGIN);
     url.searchParams.set('dir',p);
     return url.href;
 }
 function parts(p) {
-    insist(pathReadable(p), 'path','只支持 /mnt 或 /boot 下的完整路径。不能使用相对路径、空段或控制字符。');
-    const bits = p.slice(1).split('/');
-    insist(bits.length <= LIMIT.depth,'depth','目录层级太深，请改用原生文件管理器。');
-    return bits.map((_,i) => '/' + bits.slice(0,i+1).join('/'));
+    insist(pathReadable(p), 'path','File Station 只开放用户共享（/mnt/user）。不能使用相对路径、空段或控制字符。');
+    insist(depthOK(p),'depth','目录层级太深，请改用原生文件管理器。');
+    return [USER_ROOT,...p.slice(USER_ROOT.length+1).split('/').filter(Boolean).map((_,i,a)=>USER_ROOT+'/'+a.slice(0,i+1).join('/'))];
 }
 function readableMount(p) {
     const name = p.split('/')[2];
     return !devices.has(name) || devices.get(name).lock < 2;
 }
 function group(p) {
-    if (!transferable(p) || !context?.started) return '';
-    const [,root,mount,share] = p.split('/');
-    if (root!=='mnt' || !share || !mount) return '';
-    if (mount==='user') return shares.has(share) && !shares.get(share).exclusive ? 'logical' : '';
-    if (['user0','rootshare','disks','remotes','addons'].includes(mount)) return '';
-    const d = devices.get(mount);
-    return d && d.lock < 2 && d.status === 'Mounted' ? 'physical' : '';
+    if (!transferable(p) || !depthOK(p) || !context?.started) return '';
+    const share=shares.get(p.split('/')[3]);
+    return share?.available && !share.exclusive?'logical':'';
 }
 function unsafe(row) {
     return !row || !transferable(row.path) || row.link !== null || row.broken || row.locked ||
@@ -88,7 +88,7 @@ function movable(rows) {
         rows.every(r=>parentOf(r.path)===parentOf(rows[0].path) && !unsafe(r));
 }
 function validName(str) {
-    insist(typeof str==='string' && !!str && !str.includes('/') && transferable('/mnt/'+str) &&
+    insist(typeof str==='string' && !!str && !str.includes('/') && pathForm('/'+str) && unambiguous('/'+str) &&
             new TextEncoder().encode(str).length<=255,'name','名称不能空白、跨目录、含有歧义字符或超过 255 字节。');
 }
 // Prefer refusing to stage a possible clash over assuming the destination's
@@ -97,7 +97,7 @@ const compareName=name=>name.normalize('NFC').toLowerCase();
 function transferTarget(sources, target) {
     const source = parentOf(sources[0].path);
     insist(group(source) && group(source)===group(target), 'mixed',
-        '请选择同类的已挂载目录。禁止混用用户共享与磁盘或存储池，也不接受未核实的挂载。');
+        '目标必须是 File Station 中可操作的普通用户共享，不接受其他挂载、共享总览或独占共享。');
     insist(new Set(sources.map(r=>compareName(r.name))).size===sources.length,
         'conflict','所选项目中存在可能被识别为同名的名称。请选择不同的项目。');
     insist(source !== target, 'same','目标就是来源目录，请选择其他目录。');
@@ -137,11 +137,10 @@ function typeFrom(name) {
 }
 function kind(r) {
     return r.broken?'失效链接':r.exclusive?'独占共享':r.link!==null?'符号链接':r.odd?'特殊文件':
-        r.dir && isShareRoot(parentOf(r.path))?'共享文件夹':kinds[r.t]||'文件';
+        r.dir && parentOf(r.path)===USER_ROOT?'共享文件夹':kinds[r.t]||'文件';
 }
 function folderLabel(path) {
-    return ({'/mnt':'挂载目录','/mnt/user':'用户共享','/mnt/user0':'阵列共享 · user0',
-        '/mnt/disks':'外接设备','/mnt/remotes':'远程挂载','/boot':'启动盘 · 只读'})[path] || nameOf(path);
+    return path===USER_ROOT?'用户共享':nameOf(path);
 }
 function formatSize(value) {
     const i=Math.min(6,Math.max(0,Math.floor(Math.log10(Math.max(1,value))/3)));

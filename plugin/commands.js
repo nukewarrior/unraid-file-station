@@ -1,7 +1,7 @@
 let mainRequest=null, treeGeneration=0;
 function rememberDirs(pairs) {
     for(const [parent,dirs] of pairs) {
-        const now=new Set(dirs.map(r=>r.path));
+        const now=new Set(dirs.filter(navigable).map(r=>r.path));
         for(const old of state.dirs.get(parent)||[]) {
             if(!now.has(old.path)) {
                 for(const k of state.dirs.keys())if(within(k,old.path))state.dirs.delete(k);
@@ -9,6 +9,9 @@ function rememberDirs(pairs) {
             }
         }
         state.dirs.set(parent,dirs);
+        for(const pin of state.favorites) {
+            if(!knownSharePath(pin) || (parentOf(pin)===parent && !now.has(pin))) state.favorites.delete(pin);
+        }
     }
 }
 function cancelTreeReads() {
@@ -16,7 +19,7 @@ function cancelTreeReads() {
     for(const req of state.treeLoads.values())req.abort();
     state.treeLoads.clear();
 }
-async function go(path,{index=null,refresh=false,mark=null,initial=false}={}) {
+async function go(path,{index=null,refresh=false,initial=false}={}) {
     closeMenu();
     if(!hiddenDialog()||state.handoff)return;
     try{parts(path);}catch(e){toast(complaint(e),true);return;}
@@ -30,7 +33,6 @@ async function go(path,{index=null,refresh=false,mark=null,initial=false}={}) {
     try {
         const r=await walk(path,{fresh:true,signal:req.signal});
         if(req!==mainRequest||req.signal.aborted)return;
-        if(mark)insist(r.rows.some(v=>v.path===mark.path && signature(v)===signature(mark)),'stale',staleMsg);
         rememberDirs(r.pending);
         if(index!==null)state.at=index;
         else if(state.history[state.at]!==path) {
@@ -48,13 +50,8 @@ async function go(path,{index=null,refresh=false,mark=null,initial=false}={}) {
             for(const row of state.rows)if(exact.get(row.path)===signature(row))state.selected.add(row.path);
             if(state.selected.size<beforeRows.length)state.message='目录已更新，已移除发生变化的选项。';
         }
-        if(mark) {
-            refilter();state.page=Math.floor(state.visible.findIndex(r=>r.path===mark.path)/LIMIT.page);
-            state.selected.add(mark.path);state.focus=state.anchor=mark.path;
-        }
         if(!context.started)state.message='阵列未启动或状态未知，仅可浏览当前可见内容。';
-        else if(path.startsWith('/boot'))state.message='启动盘仅显示目录和属性。文件操作请在原生页面核对。';
-        else if(r.row?.exclusive)state.message='独占共享：保留 /mnt/user 路径。此处只读。';
+        else if(shares.get(sharedName(path))?.exclusive)state.message='独占共享：保留 /mnt/user 路径。此处只读。';
         if(refresh)passed('refresh');
         if(initial)passed('entry');
     }catch(e) {
@@ -66,19 +63,18 @@ async function go(path,{index=null,refresh=false,mark=null,initial=false}={}) {
         if(req===mainRequest) {
             state.busy=false;mainRequest=null;
             draw();
-            if(mark)revealFocus();
         }
     }
 }
 async function expand(path) {
-    if(state.busy)return;
+    if(state.busy || !knownSharePath(path))return;
     if(state.treeLoads.has(path)){state.treeLoads.get(path).abort();state.treeLoads.delete(path);drawTree();return;}
     if(state.expanded.delete(path))return drawTree();
     if(state.treeLoads.size>=2)return toast('请等待已展开的目录读取完成。');
     const gen=treeGeneration,req=new AbortController();
     state.treeLoads.set(path,req);drawTree();
     try {
-        const result=await walk(path,{signal:req.signal});
+        const result=await walk(path,{fresh:true,signal:req.signal});
         if(gen!==treeGeneration || req.signal.aborted)return;
         rememberDirs(result.pending);
         state.expanded.add(path);passed('expand');
@@ -90,6 +86,7 @@ async function expand(path) {
     }
 }
 function pin(path) {
+    if(!knownSharePath(path) || (path!==state.dir && !state.favorites.has(path)))return;
     if(!state.favorites.delete(path)) {state.favorites.add(path);state.collapsed.delete('pins');toast('已添加到本页收藏。');}
     drawTree();drawNav();
 }
@@ -140,6 +137,7 @@ function stageDialog(kind, rows=[], target='') {
     if(!dataReady())return toast('请先重新读取目录。',true);
     const [title,icon,hint]=actionsTable[kind];
     const dir=rows.length?parentOf(rows[0].path):state.dir;
+    if(!knownSharePath(dir))return toast('请先打开一个用户共享。',true);
     const transfer=kind==='copy'||kind==='move', naming=kind==='new'||kind==='rename';
     const risky=['delete','owner','perm','move','rename'].includes(kind);
     if(writing(kind) && (!group(dir) || (rows.length && !movable(rows)))) {
@@ -151,7 +149,7 @@ function stageDialog(kind, rows=[], target='') {
        <label class="vert" for="destination">完整目标目录</label>
        <div class="picker">${ib('target-up','back','上一级目录')}<input type="text" id="destination" autocomplete="off" spellcheck="false" value="${esc(target)}">
        ${btn('target-open','读取')}</div><div id="target-tree" class="mini-list" role="region" aria-label="目标目录"></div>
-       <span class="small">可选择下级目录、返回上级、输入完整路径，或从当前页收藏中选择。</span></div>`:'';
+       <span class="small">只能选择用户共享内的目录。可返回用户共享总览选其他共享，或从本页收藏选择。</span></div>`:'';
     const scope=rows.length?sources(rows):`<div class="box"><code>${esc(dir)}</code></div>`;
     const text=naming?field('proposal','新名称',target,'text','maxlength="255" autocomplete="off"'):
         kind==='search'?field('proposal','名称模式',target,'text','maxlength="160" autocomplete="off"'):'';
@@ -202,14 +200,16 @@ function stageDialog(kind, rows=[], target='') {
         $('#destination').value=path;
         box.textContent='正在读取目录…';
         try {
-            const dirs=state.dirs.get(path)||(await walk(path,{signal:req.signal})).rows.filter(isDir);
+            parts(path);
+            const dirs=(await walk(path,{signal:req.signal,fresh:true})).rows.filter(isDir);
             if(modal!==view || serial!==pickerSerial || $('#destination').value!==path)return;
-            const targets=[...new Set([...state.favorites,...treeSorted(dirs).filter(navigable).map(r=>r.path)])].filter(p=>p!==path);
+            const targets=[...new Set([...state.favorites,...treeSorted(dirs).filter(navigable).map(r=>r.path)])]
+                .filter(p=>p!==path && knownSharePath(p) && !!group(p));
             box.innerHTML=targets.slice(0,200).map((p,i)=>{
                 view.actions['dest'+i]=()=>loadPicker(p);
                 const label=state.favorites.has(p)?p:nameOf(p);
                 return `<button data-act="dest${i}" title="${esc(p)}">${ic(state.favorites.has(p)?'star':'folder')}<span class="ellipsis">${esc(label)}</span></button>`;
-            }).join('')||'<span class="small">没有可选子目录，可使用当前路径。</span>';
+            }).join('')||'<span class="small">没有可选子目录。目标必须是已核实的普通用户共享目录。</span>';
         }catch(e){if(modal===view&&serial===pickerSerial)box.textContent=complaint(e);}
     };
     view.actions['target-open']=()=>loadPicker($('#destination').value);
@@ -220,7 +220,7 @@ function stageDialog(kind, rows=[], target='') {
 function actionMenu(origin) {
     const a=selected(),one=a.length===1,r=a[0],ok=dataReady(), any=ok&&a.length>0;
     const m=!!(ok && a.length && group(parentOf(r.path)) && a.every(x=>!unsafe(x)) && a.length<=LIMIT.handoff);
-    const read=one && !r.dir && !r.broken && !r.odd && r.link===null && !r.locked && !within(r.path,'/boot') && !r.uncertain && r.locations.length===1 && transferable(r.path) && staticRoute(r.path);
+    const read=one && !r.dir && !r.broken && !r.odd && r.link===null && !r.locked && !r.uncertain && r.locations.length===1 && transferable(r.path) && staticRoute(r.path);
     menu(origin, titleInMenu(one?r.name:a.length?'已选择 '+a.length+' 项':'当前目录')+
         (one?item('open','打开','eye','Enter',!ok):'')+
         item('properties','属性','info','',!a.length)+(one&&r.locations.length?item('loc:'+r.id,'查看位置','disk'):'')+
@@ -236,7 +236,7 @@ function actionMenu(origin) {
 }
 function toolMenu(origin) {
     menu(origin,item('advanced','搜索与筛选…','search')+item('addr','输入路径','path')+
-        item('pin:'+keyOf(state.dir),state.favorites.has(state.dir)?'取消收藏':'收藏当前目录','star')+
+        item('pin:'+keyOf(state.dir),state.favorites.has(state.dir)?'取消收藏':'收藏当前目录','star','',!knownSharePath(state.dir))+
         item('info','详细信息','panel')+item('age','切换时间显示','clock')+
         '<hr>'+item('tasks','原生文件任务','tasks')+item('help','帮助与诊断','help')+
         item('report','导出脱敏诊断','download'));

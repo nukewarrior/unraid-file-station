@@ -4,7 +4,7 @@ function settings(prompt=false) {
         ${line('compact','使用紧凑行距',state.pref.compact)}
         ${line('agePref','显示相对时间',state.pref.age)}
         <hr>${line('handoffPref','允许准备文件操作（仅本页）',state.access,!compatible||!context?.started)}
-        ${note('默认只读。开启后可以在这里选来源和目标，再到新标签页用 Unraid 原生对话框确认。插件不会自动开始、入队或删除文件。刷新后恢复只读。',prompt?'caution':'')}
+        ${note('默认只读。开启后可以在普通用户共享内选择来源和目标，再到新标签页用 Unraid 原生对话框确认。插件不会自动开始、入队或删除文件。刷新后恢复只读。',prompt?'caution':'')}
         <span class="small">仅主题会保存在本浏览器。目录、收藏、剪贴板和其他设置仅在当前页有效。</span></div>`,
         {icon:'settings',size:'wide',ok:'应用',focus:prompt?'#handoffPref':'',submit:()=>{
             applyTheme($('input[name=file-theme]:checked').value);
@@ -54,14 +54,14 @@ async function selfCheck() {
 function help() {
     dialog('File Station · 帮助与诊断',`<div class="help">
       <p><b>${VERSION}</b> · 适用于 Unraid OS 7.4.1</p>
-      <p>左侧单击目录，右侧双击进入。选中后用右键或行末菜单。目录按需读取，不预扫整盘。每页最多 ${LIMIT.page} 项，全选仅限当前页。</p>
+      <p>左侧直接列出已核实的用户共享文件夹，右侧双击进入。仅允许 /mnt/user；磁盘、池、启动盘、外接、远程及其他挂载不在此工作区开放。目录按需读取，每页最多 ${LIMIT.page} 项。</p>
       <h3>整理文件</h3>
-      <p>先进入隔离的测试共享核对文件、位置和权限。需要写操作时，点「设置 → 允许准备文件操作」。拖放默认复制；开始拖动后按住 Shift 再放下可准备移动。单次最多 10 项。同名、混用共享和盘、锁定或歧义时停止。</p>
+      <p>先进入隔离的测试共享核对文件、位置和权限。需要写操作时，点「设置 → 允许准备文件操作」。拖放默认复制；开始拖动后按住 Shift 再放下可准备移动。单次最多 10 项。遇到同名、其他挂载、符号链接、锁定或歧义时停止。</p>
       <p>接力会打开新的原生标签页。确认路径和防覆盖后，才在原生窗口点开始。所有者和权限需要明确选择后再到原生窗口确认。删除和编辑只帮你选中，不会点原生动作。上传请在原生窗口选文件。任务面板只查看快照，不是历史记录。</p>
       <h3>快捷键</h3><div class="keyrows"><span>⌘ / Ctrl + A</span><span>选择本页</span><span>⌘ / Ctrl + C、X、V</span><span>暂存复制、剪切、粘贴</span>
       <span>Shift + 单击</span><span>连续多选</span><span>F2 / Delete</span><span>重命名 / 删除前核对</span><span>⌘ / Ctrl + F</span><span>搜索当前目录</span>
       <span>Alt + ←、→、↑</span><span>后退、前进、上一级</span></div>
-      <h3>检查安装</h3><p>只读自检会重新读取当前目录及上级目录、活动任务和队列，然后下载脱敏报告。不含主机、账号、时间、路径、令牌或文件内容，不会自动发送。</p>
+      <h3>检查安装</h3><p>只读自检会重新核对用户共享、当前目录和原生任务状态，然后下载脱敏报告。不含主机、账号、时间、路径、令牌或文件内容，不会自动发送。</p>
       ${btn('check','只读自检并下载报告','',false,'tasks')}
       <p id="self-check" role="status" hidden></p>
       </div>`,{icon:'help',size:'wide',extra:btn('report','导出脱敏诊断','',false,'download'),actions:{report:exportReport,check:selfCheck}});
@@ -80,37 +80,12 @@ function properties(rows=selected()) {
         actions:{calc:()=>sizePanel(rows),where:()=>locations(r)}});
 }
 function locations(row) {
-    const items=row.locations;
-    const actions={};
-    const places=items.map((d,i)=>{
-        const allowed=d.state!=='locked' && d.state!=='unknown' && !row.uncertain && pathReadable(d.path)
-            && readableMount(d.path) && !row.broken && row.link===null;
-        actions['locate'+i]=()=>resolvePlace(row,d);
-        return `<div class="place-row">${ic(d.state==='locked'?'lock':d.state==='open'?'unlock':'disk')}
-          <div><b>${esc(d.name)}</b> · <span class="small">${esc(d.label||'状态未知')}</span><code>${esc(d.path)}</code></div>
-          ${btn('locate'+i,'定位到此项','',!allowed||!dataReady())}</div>`;
-    }).join('');
-    dialog('设备位置',`<div class="stack">${summary(row)}${places||note('原生目录未返回可核对的位置，不能推测物理路径。','caution')}
-        ${note('先定位并核对具体设备上的同名项，再从列表操作。不会把单盘选择扩大到用户共享。')}</div>`,
-        {icon:'disk',size:'wide',actions});
-}
-async function resolvePlace(row,device) {
-    const view=modal;
-    if(view.busy)return;
-    view.busy=true;
-    try {
-        const signal=view.ctl.signal;
-        await recheck([row],{signal});
-        const physical=await walk(parentOf(device.path),{fresh:true,signal});
-        const match=physical.rows.find(r=>r.path===device.path);
-        insist(match && !match.uncertain && !match.odd && !match.locked && !match.broken && match.link===null && match.dir===row.dir,
-            'location','没有在目标盘核实该项。已停止，没有改到父目录或其他位置。');
-        if(view!==modal)return;
-        passed('location');
-        dismiss();
-        await go(parentOf(device.path),{mark:match});
-    } catch(e) {if(view===modal)modalError(e);}
-    finally {view.busy=false;}
+    passed('location');
+    const places=row.locations.map(d=>'<div class="place-row">'+ic(d.state==='locked'?'lock':d.state==='open'?'unlock':'disk')+
+        '<div><b>'+esc(d.name)+'</b> · <span class="small">'+esc(d.label||'状态未知')+'</span></div></div>').join('');
+    dialog('设备位置','<div class="stack">'+summary(row)+
+        (places||note('原生目录未返回可核对的位置。','caution'))+
+        note('仅供参考。当前版本不会跳转到物理盘或存储池。')+'</div>',{icon:'disk',size:'wide'});
 }
 function sizePanel(rows) {
     if(!rows.length)return toast('请先选择要计算的项目。',true);
@@ -129,7 +104,7 @@ function advancedSearch() {
         ${pick('ftype','类型',{'':'全部',folder:'文件夹',text:'文本',cfg:'配置',image:'图像',pdf:'PDF',video:'视频',sound:'音频',zip:'压缩包',other:'其他'},f.type)}</div>
       <div class="hgroup">${field('from','修改日期不早于',f.date,'date')}${field('minsize','最小大小（MB）',f.size,'number','min="0" step="any"')}</div>
       ${note('以上筛选作用于当前文件夹。搜索子目录请使用原生搜索，可事先选中多个目录；只带入名称模式。')}</div>`,
-        {icon:'search',ok:'筛选当前层',focus:'#pattern',extra:btn('recursive','原生递归搜索…','',!dataReady()),
+        {icon:'search',ok:'筛选当前层',focus:'#pattern',extra:btn('recursive','原生递归搜索…','',!dataReady()||!knownSharePath(state.dir)),
          submit:()=>{
              insist($('#minsize').checkValidity(),'size','最小大小必须是非负数。');
              const filters={q:$('#pattern').value,ext:$('#ext').value,type:$('#ftype').value,date:$('#from').value,size:$('#minsize').value};
@@ -148,7 +123,7 @@ function textActions(row, allowEditor) {
 async function openRow(row) {
     if(!dataReady())return;
     if(row.dir && navigable(row))return go(row.path);
-    if(row.dir || row.broken || row.link!==null || row.locked || row.odd || within(row.path,'/boot'))return properties([row]);
+    if(row.dir || row.broken || row.link!==null || row.locked || row.odd)return properties([row]);
     if(row.uncertain || row.locations.length>1)return locations(row);
     if(row.t==='zip')return download(row);
     if(!['text','cfg','image'].includes(row.t)) {
@@ -191,6 +166,7 @@ async function download(row) {
     } catch(e) {if(modal===view) {if(view)modalError(e);else toast(complaint(e),true);}}
 }
 let taskTimer=null,taskRead=null;
+const visibleJobPath=p=>knownSharePath(p.endsWith('/')?p.slice(0,-1):p);
 function showTasks(open) {
     state.tasksOpen=open;el.tasks.hidden=!open;
     if(!open)state.taskData=null;
@@ -209,15 +185,17 @@ async function readTasks() {
     try {
         const value=await snapshot(req.signal);
         if(req!==taskRead)return;
-        state.taskData=value;
-        const running=value.active;
-        const entry=(name,status,source,target,detail='')=>`<div class="job"><div class="line1">
+        const inScope=(src,dest)=>src.split(/[\r\n]+/).every(visibleJobPath) && (!dest||visibleJobPath(dest));
+        const running=value.active && inScope(value.active.source,value.active.target)?value.active:null;
+        const jobs=value.queue.filter(j=>inScope(j.source,j.target));
+        state.taskData={...value,active:running,queue:jobs};
+        const entry=(name,status,source,target)=>`<div class="job"><div class="line1">
           <b class="ellipsis">${esc(name)}</b><span class="grow"></span><span class="act-status">${esc(status)}</span></div>
-          <div class="content"><code>${esc(source)}</code>${detail?esc(detail):''}${target?'<code>→ '+esc(target)+'</code>':''}</div></div>`;
+          <div class="content"><code>${esc(source)}</code>${target?'<code>→ '+esc(target)+'</code>':''}</div></div>`;
         body=running?entry(running.title,'活动记录',running.source.split('\r').join('\n'),running.target):'';
-        body+=value.queue.map(j=>entry(j.task,'排队中',j.source,j.target,j.more)).join('');
-        if(!body)body='<div class="job">当前没有读到活动或排队任务。</div>';
-        footer=esc(value.at.toLocaleTimeString())+' · 快照，不代表任务结果';
+        body+=jobs.map(j=>entry(j.task,'排队中',j.source,j.target)).join('');
+        if(!body)body='<div class="job">当前没有读到可显示的用户共享任务。</div>';
+        footer=esc(value.at.toLocaleTimeString())+' · 仅显示已识别的用户共享任务';
     } catch(e) {
         if(req!==taskRead)return;
         state.taskData=null;

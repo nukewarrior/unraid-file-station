@@ -22,9 +22,14 @@ def test():
         assert root.get('launch')=='Tools/UFSFileStation' and root.get('min')==root.get('max')=='7.4.1'
         assert not root.get('pluginURL') and not root.findall('.//URL')
         payload=build.files()
-        assert list(payload)==['README.md','station.css','station.js','UFSFileStation.page']
-        assert [node.get('Name') for node in root.findall('FILE[@Name]')]==[
-            build.INSTALL+'/.incoming/'+f for f in payload]
+        assert list(payload)==['README.md','beta2/station.css','beta2/station.js','beta2/scope.php','UFSFileStation.page']
+        assert len(root.findall('FILE'))==2 and root.findall('FILE')[1].get('Method')=='remove'
+        script=root.findtext('FILE/INLINE')
+        for i,(name,asset) in enumerate(payload.items(),1):
+            pre=f'''cat > "$stage/{name}" <<'UFS_FILE_BETA2_{i}'\n'''
+            assert script.split(pre,1)[1].split(f'UFS_FILE_BETA2_{i}\n',1)[0]==asset
+            assert build.sha(asset)+'  '+name in script
+            (tmp/Path(name).name).write_text(asset)
         for node in root.findall('FILE'):
             if node.get('Name'):
                 fn=Path(node.get('Name')).name
@@ -38,7 +43,7 @@ def test():
                 assert 'curl' not in script and 'wget' not in script and 'rm -r' not in script
                 subprocess.run(['sh','-n'],input=script.encode(),check=True)
         page=payload['UFSFileStation.page']
-        js=payload['station.js']
+        js=payload['beta2/station.js']
         assert page.startswith('Menu="WebGui"') and not re.search(r'(?im)^nchan=',page)
         assert 'UFSFileStation' not in js and 'document.cookie' not in js
         assert not any(s in js for s in ['new WebSocket','new EventSource','new NchanSubscriber','new Function(',
@@ -46,6 +51,7 @@ def test():
         assert not any(s in data for s in [b'__VERSION__',b'http://',b'https://',b'@import ',b'ufs-test-only',b'/mnt/user/Lab'])
         assert set(re.findall(r"\bcontrol\('(\w+)'",js))=={'read','jobs','edit','calc'}
         subprocess.run([os.environ.get('PHP','php'),'-l',str(tmp/'UFSFileStation.page')],check=True)
+        subprocess.run([os.environ.get('PHP','php'),'-l',str(tmp/'scope.php')],check=True)
         subprocess.run(['node','--check',str(tmp/'station.js')],check=True)
         print('PASS: deterministic build, XML, asset digests, scoped installer, shell, PHP, JS and read-mode allowlist')
 

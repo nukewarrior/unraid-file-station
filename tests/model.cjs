@@ -31,7 +31,7 @@ const sandbox={
   },
 };
 const u=vm.runInNewContext('(()=>{\n'+source+'\nreturn ({state,checkPlan,transferTarget,group,unsafe,signature,matches,'+
-  'validName,pathReadable,transferable,nativeURL,staticRoute,request,control,snapshot,movable,refilter});\n})()',sandbox);
+  'validName,pathReadable,pathForm,knownSharePath,parts,shareRows,transferable,nativeURL,staticRoute,request,control,snapshot,movable,refilter});\n})()',sandbox);
 let n=0;
 function ok(condition,label){assert.ok(condition,label);++n;}
 function fails(code,fn){assert.throws(fn,e=>e.code===code);++n;}
@@ -41,12 +41,14 @@ const entry=(name,more={})=>({...{name,path:dir+'/'+name,link:null,locations:[{s
   dir:false,ts:1,size:10,owner:'nobody',perm:'-rw-r--r--'},...more});
 
 async function run(){
-  for(const p of ['/mnt','/boot','/mnt/cache/Data','/mnt/user/Data/文档 & #1','/mnt/user/Data/100%']){
+  u.shareRows([['Data',false,1,'755'],['Other',false,1,'755'],['Exclusive',true,1,'700']]);
+  ok(u.parts(dir).join()===['/mnt/user',dir].join());
+  for(const p of ['/mnt/user',dir,'/mnt/user/Data/文档 & #1','/mnt/user/Data/100%']){
     ok(u.pathReadable(p),p);ok(new URL(u.nativeURL(p)).searchParams.get('dir')===p,p);
   }
   for(const p of ['/mnt/','/boot/./cfg','/mnt/../other','//mnt/user','/mnt///x','/mntx','/etc',
-      '/mnt/a\nb','/mnt/x\0x','/mnt/y\u007f','https://fixture.invalid/mnt']){
-    ok(!u.pathReadable(p),p);
+      '/mnt/a\nb','/mnt/x\0x','/mnt/y\u007f','https://fixture.invalid/mnt','/boot','/mnt','/mnt/cache/Data','/mnt/user0/Data','/mnt/userOther/Data', '/mnt/user/data/../Other']){
+    ok(!u.pathReadable(p),p);fails('path',()=>u.parts(p));
   }
   for(const p of [dir+'/foo%20',dir+'/a&#34;b',dir+'/abc\u202e.txt',dir+'/a\\b',dir+'/ foo',dir+'/x<x>']){
     ok(!u.transferable(p),p);fails('address',()=>u.nativeURL(p));
@@ -57,14 +59,19 @@ async function run(){
   for(const p of ['/mnt','/mnt/user','/mnt/user/Exclusive','/mnt/user/notKnown',
       '/mnt/disk1','/mnt/user0/Data','/mnt/rootshare/Data','/mnt/cache2/Data','/mnt/disk2/Data',
       '/mnt/disk3/Data','/mnt/disks/Data','/boot/plugins'])ok(!u.group(p),p);
-  ok(u.group(dir)==='logical');ok(u.group('/mnt/cache/Data')==='physical');
-  ok(u.group('/mnt/disk1/Data')==='physical');
+  ok(u.group(dir)==='logical');ok(!u.group('/mnt/cache/Data'));
+  ok(!u.group('/mnt/disk1/Data'));
+  ok(!u.knownSharePath('/mnt/user/unlisted'));
+  ok(u.knownSharePath(target));
   const folder=entry('Folder',{dir:true}), a=entry('a');
   const plan={kind:'copy',dir,target,rows:[a]};
   fails('disabled',()=>u.checkPlan(plan));u.state.access=true;u.checkPlan(plan);
   fails('nested',()=>u.transferTarget([folder],folder.path+'/nested'));
   fails('same',()=>u.transferTarget([folder],dir));
-  fails('mixed',()=>u.transferTarget([folder],'/mnt/disk1/Data/test'));
+  for(const p of ['/mnt/disk1/Data/test','/mnt/user0/Data','/boot','/mnt/disks/USB','/mnt/user/Exclusive','/mnt/user'])
+    fails('mixed',()=>u.transferTarget([folder],p));
+  fails('context',()=>u.checkPlan({...plan,dir:'/mnt/disk1/Data'}));
+  fails('context',()=>u.checkPlan({...plan,dir:'/mnt/user'}));
   fails('conflict',()=>u.transferTarget([a,entry('A')],target));
   fails('conflict',()=>u.transferTarget([entry('é'),entry('e\u0301')],target));
   fails('batch',()=>u.checkPlan({...plan,rows:Array.from({length:11},(_,n)=>entry('f'+n))}));

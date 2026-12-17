@@ -26,9 +26,9 @@ frame.innerHTML=`<section id="app" aria-label="File Station 文件浏览器">
 <div id="toast" role="status" aria-live="polite" hidden></div>`;
 const stylesheet=document.createElement('link');
 stylesheet.rel='stylesheet';
-stylesheet.href=new URL('/plugins/unraid-file-station/station.css?v=__VERSION__',ORIGIN).href;
+stylesheet.href=new URL('/plugins/unraid-file-station/beta2/station.css?v=__VERSION__',ORIGIN).href;
 const fallback=document.createElement('div');
-fallback.innerHTML='正在载入 File Station… <a href="/Tools/Browse?dir=/mnt">打开原生文件管理器</a>';
+fallback.innerHTML='正在载入 File Station… <a href="/Tools/Browse?dir=%2Fmnt%2Fuser">打开原生文件管理器</a>';
 stylesheet.addEventListener('error',()=>{fallback.firstChild.data='工作区样式未加载，请重新安装或使用原生管理器。';});
 stylesheet.addEventListener('load',()=>{fallback.remove();frame.hidden=false;fit();});
 shadow.append(stylesheet,fallback,frame);
@@ -109,8 +109,8 @@ function themeFields(){
 
 function brand(){return `<div class="brand"><svg class="unraid-mark" aria-hidden="true" viewBox="0 0 28 28"><rect x="1" y="1" width="26" height="26" rx="5" fill="#3b302a" stroke="#a75630"/><path d="M5.5 10.5h4.8l1.8 2h10.4v7.4a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5z" fill="#ff8c2f"/><path d="M8.2 15.9h5.3m-5.3 2.8h8" stroke="#633016" stroke-width="1.15" stroke-linecap="round"/></svg>${fileArt({t:'app'})}File Station</div>`}
 const nativeLink=(p, text='原生管理器', extra='')=>{
-    const good=transferable(p);
-    return `<a class="native-link ${extra}" href="${esc(good?nativeURL(p):new URL(defaultNative,ORIGIN).href)}" target="_blank" rel="noopener noreferrer" title="${esc(good?'打开原生文件管理器：'+p:'此路径无法无损交接，从 /mnt 打开')}" aria-label="${esc(text)}">${ic('expand')}<span>${esc(good?text:'原生 /mnt')}</span></a>`;
+    const good=transferable(p) && depthOK(p) && (p===USER_ROOT || (!state.failed && state.dir===p));
+    return `<a class="native-link ${extra}" href="${esc(good?nativeURL(p):new URL(defaultNative,ORIGIN).href)}" target="_blank" rel="noopener noreferrer" title="${esc(good?'打开原生文件管理器：'+p:'从原生用户共享入口打开')}" aria-label="${esc(text)}">${ic('expand')}<span>${esc(good?text:text)}</span></a>`;
 };
 let popupOrigin=null, toastTimer, modal=null, previousFocus=null;
 const hiddenDialog=()=>el.veil.hidden;

@@ -252,5 +252,10 @@ window.addEventListener('pagehide',()=>{
 });
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 draw();
-if(compatible)go('/mnt',{initial:true});
-else {state.failed=true;state.message='此测试版只支持 Unraid 7.4.1，未发出文件请求。';draw();}
+if(compatible) {
+    go(USER_ROOT,{initial:true}).then(()=>{
+        const links=new URL(location.href).searchParams.getAll('dir');
+        if (links.length===1 && knownSharePath(links[0]) && !state.failed &&
+            state.dir===USER_ROOT && !mainRequest) go(links[0]);
+    });
+} else {state.failed=true;state.message='此测试版只支持 Unraid 7.4.1，未发出文件请求。';draw();}

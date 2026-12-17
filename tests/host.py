@@ -5,7 +5,7 @@ The stock manager and pages run in a temporary desktop fixture with remapped
 paths. No real boot device, file-manager worker, authentication or session.
 """
 from pathlib import Path
-import os, sys, subprocess, json, shutil, tempfile, re
+import os, sys, subprocess, json, shutil, tempfile, re, hashlib
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +20,10 @@ DOCS = ['Tools.page','WebGui.page','Browse.page','BrowseButton.page','UNRAID-OS.
 SPECIAL = '旅行 & 资料 #1.txt'
 CONTENT = '第一行 <b>只是文字</b>\nsecond line\n'
 SAMPLE = '/mnt/user/Lab'
+ALTERNATE = '/mnt/user/Projects'
+SCOPE = '/plugins/unraid-file-station/beta2/scope.php'
+CSRF = 'ufs-test-only'
+BOOTSTRAP_VERSION = '2026.12.17-beta.1'
 
 
 def replace(path, old, new):
@@ -44,6 +48,9 @@ class Host:
                   self.base/'tmp/plugins',self.base/'data/boot',self.base/'data/mnt',self.system]:
             p.mkdir(exist_ok=True, parents=True)
         self.release('7.4.1')
+        (self.web/'state/var.ini').write_text('mdState="STARTED"\nshareUser="e"\ncsrf_token="ufs-test-only"\n')
+        self.mounts=self.base/'mountinfo'
+        self.mounts.write_text('36 35 0:49 / /mnt/user rw - fuse.shfs shfs rw\n')
         source = WEBGUI/'plugins/dynamix'
         for folder in ['include', 'javascript', 'styles']:
             shutil.copytree(source/folder,self.system/folder)
@@ -58,16 +65,18 @@ class Host:
         for prefix in ['/tmp/','/usr/local/emhttp','/var/log/plugins','/boot/config/plugins','/etc/unraid-version']:
             s=s.replace(prefix,str(self.base)+prefix)
         s=s.replace('exec("/usr/local/sbin/update_cron");','/* not an appliance */')
+        s=s.replace('exec("$notify -e ".escapeshellarg($event)." -s ".escapeshellarg($subject)." -d ".escapeshellarg($description)." -i \'warning\'");','/* fixture skips notification */')
         self.manager=self.base/'manager.php'
         self.manager.write_text(s)
         (self.web/'state/disks.ini').write_text(''.join(
             f'[{n}]\nname="{n}"\ntype="{t}"\nfsStatus="Mounted"\nluksState="{k}"\n' for n,t,k in
             [('disk1','Data',0),('disk2','Data',1),('disk3','Data',2),('cache','Cache',0)]))
         (self.web/'state/shares.ini').write_text(
-            '[Lab]\ncachePool="disk1"\nexclusive="no"\n[Exclusive]\ncachePool="cache"\nexclusive="yes"\n')
+            '[Lab]\ncachePool="disk1"\nexclusive="no"\n[Exclusive]\ncachePool="cache"\nexclusive="yes"\n[Projects]\ncachePool="disk1"\nexclusive="no"\n[Absent]\nexclusive="no"\n[NotAShare]\nexclusive="no"\n')
         (self.base/'boot/config/editor.cfg').write_text('txt\nlog\n')
         self.seed()
         self.render_fixture()
+        self.scope_fixture()
 
     def release(self,version):
         (self.base/'etc/unraid-version').write_text(f'version="{version}"\n')
@@ -82,6 +91,10 @@ class Host:
         else:assert not result.stderr, (cmd,result.stderr[:2000])
         return result.stdout.decode()
 
+    def mapped(self,original):
+        return (original.replace(build.INSTALL,str(self.installed))
+            .replace(build.REGISTRATION,str(self.log)).replace(build.PERSISTED,str(self.persisted)))
+
     def install(self):
         original=(ROOT/'dist'/self.src.name).read_text()
         assert build.INSTALL in original
@@ -91,12 +104,7 @@ class Host:
         assert xml.get('launch')=='Tools/UFSFileStation'
         assert xml.get('min')==xml.get('max')=='7.4.1' and not xml.get('pluginURL')
         assert not xml.findall('.//URL') and not xml.findall('.//LOCAL')
-        for node in xml.findall('FILE[@Name]'):
-            dest=node.get('Name')
-            assert dest.startswith(build.INSTALL+'/')
-            body=node.findtext('INLINE').strip()+'\n'
-            assert body==ASSETS[Path(dest).name] and build.sha(body)==node.findtext('SHA256')
-        self.src.write_text(original.replace(build.INSTALL,str(self.installed)))
+        self.src.write_text(self.mapped(original))
         for version,reason in [('7.4.0','too low'),('7.4.2','too high'),('7.4.1-rc.1','too low')]:
             self.release(version)
             assert reason in self.run(self.manager,'install',self.src,code=1)
@@ -115,7 +123,7 @@ class Host:
         failed=self.run(self.manager,'install',self.src,code=1,checksum_failure=True)
         assert 'integrity check failed' in failed and not self.persisted.exists()
         assert not (self.installed/'UFSFileStation.page').exists()
-        assert not (self.installed/'.incoming').exists()
+        assert not list(self.installed.glob('.beta2-incoming.*'))
         self.src.write_text(good)
         print('PASS: existing asset refused; broken payload detected before page registration')
         result=self.run(self.manager,'install',self.src)
@@ -130,7 +138,7 @@ class Host:
         for name,source in ASSETS.items():
             f=self.installed/name
             assert f.read_text()==source and f.stat().st_mode & 0o777==0o644
-        assert set(f.name for f in self.installed.iterdir())==set(ASSETS)
+        assert {str(f.relative_to(self.installed)) for f in self.installed.rglob('*') if f.is_file()}==set(ASSETS)
         print('PASS: 7.4.1 manager: version gate, local install, SHA-256, duplicate refusal, boot re-install')
 
     def uninstall(self):
@@ -151,13 +159,15 @@ class Host:
         data=self.base/'data'
         for p in ['mnt/disk1/Lab/Movies/Sub','mnt/disk2/Lab/Movies/Sub','mnt/user/Lab/Movies/Sub',
                   'mnt/disk3','mnt/cache/Exclusive','mnt/user/Lab/Empty','mnt/user/Lab/Target',
-                  'mnt/user/Lab/Conflict','mnt/user/Lab/百分比%20','mnt/disks','mnt/remotes']:
+                  'mnt/user/Lab/Conflict','mnt/user/Lab/百分比%20','mnt/disks','mnt/remotes','mnt/user/Projects','mnt/user/Unlisted']:
             (data/p).mkdir(parents=True,exist_ok=True)
         lab=data/'mnt/user/Lab'
         (data/'mnt/user/Exclusive').symlink_to('../cache/Exclusive')
         for prefix in ['disk1','disk2','user']:
             (data/('mnt/'+prefix+'/Lab/Movies/Sub/video.mkv')).write_text('abc')
         (lab/'link').symlink_to('Target')
+        (lab/'outside-link').symlink_to('../../disk1/Lab')
+        (data/'mnt/user/NotAShare').symlink_to('../disk1/Lab')
         (lab/'stale').symlink_to('Missing')
         for name in [SPECIAL,'a10.txt','a2.txt','duplicate.bin','<img alt=unsafe>.txt','100%.md',
                      'blocked.txt','"quotes".txt','a+b.txt','literal &amp;.txt',"kid's.txt",'zero.txt']:
@@ -237,6 +247,114 @@ class Host:
         require "$docroot/webGui/include/DefaultPageLayout/MainContent.php";
         ?></body></html>""")
 
+    def scope_fixture(self):
+        # Run the exact guard logic against synthetic filesystem objects,
+        # remapping only syscall paths, the OS xattr source and host state.
+        prepend=self.system/'include/local_prepend.php'
+        replace(prepend,"  exec('logger", "  // exec('logger")
+        replace(prepend,"chdir('/usr/local/emhttp');","chdir(__DIR__.'/../../..');")
+        replace(prepend,"date_default_timezone_set(substr(readlink('/etc/localtime'),20));",
+                "date_default_timezone_set('UTC');")
+        self.scope_runner=self.base/'scope-runner.php'
+        self.scope_runner.write_text("""<?php
+        $docroot=getcwd(); define('UFS_DATA',__DIR__.'/data');
+        $_SERVER['REQUEST_URI']='/plugins/unraid-file-station/beta2/scope.php';
+        $_SERVER['SCRIPT_NAME']=$_SERVER['REQUEST_URI'];
+        $_SERVER['REQUEST_METHOD']=$argv[1];
+        $_POST=json_decode($argv[2],true);
+        require "$docroot/webGui/include/local_prepend.php";
+        chdir($docroot);
+        function ufs_fake_realpath(string $path) {
+            $real=@realpath(UFS_DATA.$path);
+            return is_string($real) && str_starts_with($real,UFS_DATA.'/')?substr($real,strlen(UFS_DATA)):false;
+        }
+        $code=file_get_contents("$docroot/plugins/unraid-file-station/beta2/scope.php");
+        $code=str_replace(['@lstat($p)','@realpath(','@readlink($logical)','/proc/self/mountinfo',
+               "dirname(__DIR__,3)",'/etc/unraid-version','function ufs_link_pool(string $path): string {'],
+               ['@lstat(UFS_DATA.$p)','ufs_fake_realpath(','@readlink(UFS_DATA.$logical)',__DIR__.'/mountinfo',
+               '$docroot',__DIR__.'/etc/unraid-version',
+               'function ufs_link_pool(string $path): string {return $path==="/mnt/user/Exclusive"?"cache":"";'],
+               $code);
+        eval(substr($code,5));""")
+
+    def scope_tests(self):
+        root='/mnt/user'
+        def verify(path,kind='dir'):
+            return self.scoped('verify',items=json.dumps([[path,kind]]))
+        names={r[0]:r[1] for r in self.scoped('shares')['rows']}
+        assert names=={'Lab':False,'Projects':False,'Exclusive':True},names
+        assert verify(root)['ok'] and verify(SAMPLE+'/Empty')['ok']
+        assert verify(SAMPLE+'/'+SPECIAL,'file')['ok']
+        assert verify(root+'/Exclusive')['ok'] and verify(root+'/Exclusive/data.txt','file')['ok']
+        for path in ['/mnt','/boot','/mnt/disk1/Lab','/mnt/user0/Lab','/mnt/disks','/mnt/remotes',
+                     '/mnt/user/Lab/../Projects','/mnt/user/Unlisted','/mnt/user/Absent',
+                     '/mnt/user/NotAShare',SAMPLE+'/link',SAMPLE+'/stale',
+                     SAMPLE+'/outside-link',SAMPLE+'/outside-link/Movies',SAMPLE+'/'+SPECIAL]:
+            assert not verify(path)['ok'],path
+        assert not verify(root+'/Exclusive','tree')['ok']
+        old=self.mounts.read_text()
+        for suffix in ['/Target','/Movies/Sub']:
+            self.mounts.write_text(old+'80 36 0:49 /dummy '+SAMPLE+suffix+' rw - fuse.shfs same rw\n')
+            assert not verify(SAMPLE+suffix)['ok']
+            assert not verify(SAMPLE,'tree')['ok']
+            assert verify(SAMPLE)['ok']
+        self.mounts.write_text('bogus\n')
+        assert self.scoped('shares')['reason']=='offline'
+        self.mounts.write_text(old)
+        switches=self.web/'state/var.ini'
+        old=switches.read_text()
+        for key,value in [('mdState','STOPPED'),('shareUser','disabled')]:
+            switches.write_text(re.sub(key+'="[^"]+"',key+'="'+value+'"',old))
+            assert self.scoped('shares')['reason']=='offline'
+        switches.write_text(old)
+        assert json.loads(self.run(self.scope_runner,'GET',json.dumps({'op':'shares'})))=={'ok':False}
+        assert 'wrong csrf_token' in self.run(self.scope_runner,'POST',json.dumps({'op':'shares','csrf_token':'wrong'}))
+        assert not self.scoped('unknown')['ok']
+        print('PASS: server guard, actual registered dirs, scope rejection, link policy, mount crossings, array status, POST and native CSRF')
+
+    def upgrade(self):
+        candidates=[os.getenv('UFS_BETA1_PLG'),ROOT.parent/'output'/self.src.name,
+                    ROOT.parent/'rollback-beta1'/self.src.name]
+        legacy=next((Path(x) for x in candidates if x and Path(x).is_file()),None)
+        assert legacy is not None, 'Set UFS_BETA1_PLG to the original Beta 1 attachment'
+        old=legacy.read_text()
+        assert build.sha(old)==build.LEGACY_PLG_SHA
+        self.src.write_text(self.mapped(old))
+        assert 'installed' in self.run(self.manager,'install',self.src)
+        before={n:(self.installed/n).read_bytes() for n in build.BETA1}
+        boot=self.persisted.read_bytes()
+        keep=self.installed/'unrelated.txt'
+        keep.write_text('keep')
+        new_path=self.base/'data/mnt/user/Lab/beta2'/self.src.name
+        new_path.parent.mkdir()
+        good=self.mapped((ROOT/'dist'/self.src.name).read_text())
+        new_path.write_text(good.replace('"use strict";','/* invalid fixture */',1))
+        failed=self.run(self.manager,'install',new_path,code=1,checksum_failure=True)
+        assert 'integrity check failed' in failed and self.persisted.read_bytes()==boot
+        assert {n:(self.installed/n).read_bytes() for n in before}==before
+        assert not (self.installed/build.ASSET_DIR).exists() and not list(self.installed.glob('.beta2-incoming.*'))
+        new_path.write_text(good)
+        (self.installed/'station.js').write_text('do not alter')
+        assert 'Refusing to overwrite' in self.run(self.manager,'install',new_path,code=1)
+        assert (self.installed/'station.js').read_text()=='do not alter'
+        (self.installed/'station.js').write_bytes(before['station.js'])
+        status=self.run(self.manager,'install',new_path)
+        assert status.count(': OK')==len(ASSETS) and 'installed' in status
+        assert self.persisted.read_text()==good and keep.read_text()=='keep'
+        assert not (self.installed/'station.js').exists() and not (self.installed/'station.css').exists()
+        assert 'beta2/station.js' in self.page('Tools/UFSFileStation')
+        assert 'not installing older version' in self.run(self.manager,'install',self.src,code=1)
+        assert 'removed' in self.run(self.manager,'remove',self.src.name)
+        assert list(self.installed.iterdir())==[keep] and not self.persisted.exists()
+        assert 'installed' in self.run(self.manager,'install',self.src)
+        assert {n:(self.installed/n).read_bytes() for n in before}==before
+        assert 'beta2/station.js' not in self.page('Tools/UFSFileStation')
+        assert 'installed' in self.run(self.manager,'install',new_path) and keep.read_text()=='keep'
+        print('PASS: verified Beta 1 in-place upgrade, corrupted upgrade preserves Beta 1, altered asset refusal, no forced downgrade, uninstall + reinstall Beta 1, re-upgrade')
+
+    def scoped(self,op,**fields):
+        return json.loads(self.run(self.scope_runner,'POST',json.dumps(dict(op=op,csrf_token=CSRF,**fields))))
+
     def read_control(self,mode,**fields):
         assert mode in ('edit','read','jobs')
         return self.run(self.control,json.dumps(dict(mode=mode,**fields)))
@@ -256,4 +374,6 @@ if __name__=='__main__':
     assert h.read_control('jobs')=='[]' and h.read_control('read')==''
     assert h.read_control('edit',file=SAMPLE+'/'+SPECIAL)==CONTENT
     print('PASS: stock Control.php read / jobs / text read against synthetic state')
+    h.scope_tests()
     h.uninstall()
+    h=Host();h.upgrade()

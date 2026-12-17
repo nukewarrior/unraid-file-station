@@ -1,13 +1,13 @@
 const keyOf=p=>esc(pathKey(p));
 const pageRows=()=>state.visible.slice(state.page*LIMIT.page,(state.page+1)*LIMIT.page);
 const dataReady=()=>compatible && !state.failed && !state.busy && !state.handoff;
-const dataAttrs=p=>`data-path="${keyOf(p)}" data-drop="${keyOf(p)}"`;
+const dataAttrs=p=>`data-path="${keyOf(p)}"${group(p)?` data-drop="${keyOf(p)}"`:''}`;
 const treeSorted=rows=>[...rows].sort((a,b)=>collate.compare(a.name,b.name));
 function drawHeader() {
     const n=state.taskData;
     const count=n ? n.queue.length+Number(!!n.active) : 0;
     el.title.innerHTML=`${ib('tree','menu','显示文件夹树','mobile-only')}${brand()}
-        <span class="version">7.4.1 · Beta 1</span><span class="grow"></span>
+        <span class="version">7.4.1 · Beta 2</span><span class="grow"></span>
         <span class="mode">${ic(state.access?'unlock':'lock')}${state.access?'原生确认':'只读浏览'}</span>
         ${nativeLink(state.dir,'原生管理器','top-native')}
         <button class="task-button ${state.tasksOpen?'on':''}" data-act="tasks" id="taskbutton" aria-expanded="${state.tasksOpen}" aria-label="任务列表" title="原生任务快照">
@@ -21,7 +21,7 @@ function treeRow(path,depth,row=null,pin=false) {
     const key=keyOf(path);
     const loading=state.treeLoads.has(path);
     const childList=expand && !pin && has?treeSorted(has):[];
-    const icon=!parentOf(path)||parentOf(path)==='/mnt'&&!isShareRoot(path)?'disk':'folder';
+    const icon='folder';
     const children=childList.slice(0,LIMIT.tree);
     let content=`<div class="tree-row ${state.dir===path?'sel':''}" style="--indent:${Math.min(depth,22)}" ${dataAttrs(path)}>
       ${pin||disabled?'<span class="t-exp"></span>':`<button class="t-exp" data-act="expand:${key}" aria-label="${expand?'收起':'展开'} ${esc(path)}" aria-expanded="${expand}">${loading?'…':ic(expand?'down':'right')}</button>`}
@@ -38,17 +38,20 @@ function drawTree() {
         const open=!state.collapsed.has(key);
         return `<div class="tree-block"><button class="tree-label" data-act="section:${key}" aria-expanded="${open}">${ic(open?'down':'right')}${ic(icon)}${label}</button>${open?content:''}</div>`;
     };
-    const pins=[...state.favorites].map(p=>treeRow(p,0,null,true)).join('');
+    const pins=[...state.favorites].filter(knownSharePath).map(p=>treeRow(p,0,null,true)).join('');
+    const dirs=treeSorted(state.dirs.get(USER_ROOT)||[]).filter(r=>knownSharePath(r.path));
+    const contents=dirs.slice(0,LIMIT.tree).map(r=>treeRow(r.path,0,r)).join('')+
+        (dirs.length>LIMIT.tree?'<div class="tree-empty">其余共享请在右侧列表查看</div>':'');
     el.tree.innerHTML=block('pins','star','我的收藏',pins||'<div class="tree-empty">点路径栏的星标收藏目录</div>')+
-        block('mounts','server','本机',treeRow('/mnt',0)+treeRow('/boot',0));
+        block('shares','folder','用户共享',contents||'<div class="tree-empty">暂无已核实的共享</div>');
     el.tree.scrollTop=keep;
     $('#treefoot').innerHTML=`${ic('server')}<span class="ellipsis">${context?.started?'阵列已启动':'阵列状态待核对'}</span><span class="grow"></span>${ib('refresh','refresh','刷新目录')}`;
 }
 function drawNav() {
-    const trail=parts(state.dir).map(p=>`<button data-act="go:${keyOf(p)}" data-crumb="${keyOf(p)}" ${dataAttrs(p)} title="${esc(p)}">${esc(nameOf(p))}</button>`).join(ic('right'));
+    const trail=parts(state.dir).map(p=>`<button data-act="go:${keyOf(p)}" data-crumb="${keyOf(p)}" ${dataAttrs(p)} title="${esc(p)}">${esc(folderLabel(p))}</button>`).join(ic('right'));
     const pin=state.favorites.has(state.dir);
     el.nav.innerHTML=`<div class="nav-arrows">${ib('back','left','后退','',state.at<=0)}${ib('forward','right','前进','',state.at>=state.history.length-1)}${ib('up','back','上一级','',!parentOf(state.dir))}${ib('refresh','refresh','刷新当前目录')}</div>
-      <div id="address"><div class="crumbs" title="点空白处输入路径 · 右键查看完整路径">${trail}</div>${ib('addr','edit','输入路径','hide-small')}${ib('pin:'+keyOf(state.dir),'star',pin?'取消收藏':'收藏此目录','pin '+(pin?'active':''))}</div>
+      <div id="address"><div class="crumbs" title="点空白处输入路径 · 右键查看完整路径">${trail}</div>${ib('addr','edit','输入路径','hide-small')}${knownSharePath(state.dir)?ib('pin:'+keyOf(state.dir),'star',pin?'取消收藏':'收藏此目录','pin '+(pin?'active':'')):''}</div>
       <div id="searchbar"><span class="searchglass">${ic('search')}</span><input aria-label="搜索文件名" autocomplete="off" id="search" maxlength="160" type="text" placeholder="搜索当前文件夹" value="${esc(state.filters.q)}">
       <button class="icon" id="clearsearch" title="清除搜索" aria-label="清除搜索" data-act="clear" ${!filtered()?'hidden':''}>${ic('close')}</button>${ib('advanced','down','高级搜索',filtered()?'on':'')}</div>`;
     $('.crumbs').scrollLeft=$('.crumbs').scrollWidth;
@@ -102,7 +105,7 @@ function drawList() {
     const content=rows.map(r=>`<div class="line drow ${state.selected.has(r.path)?'sel':''} ${r.path===state.focus?'current':''} ${r.locations.length>1&&!r.dir?'warn':''} ${cut.has(r.path)?'cut':''}"
       role="option" aria-selected="${state.selected.has(r.path)}" aria-label="${esc(r.name)}" data-id="${r.id}" ${r.dir&&navigable(r)?dataAttrs(r.path):''} draggable="${movable([r])}">
       <div class="check"><input type="checkbox" aria-label="选择 ${esc(r.name)}" ${checked(state.selected.has(r.path))} tabindex="-1"></div>
-      <div class="name" title="${esc(r.path+(r.link!==null?' → '+r.link:''))}">${fileArt(r)}<span class="file-label"><span class="ellipsis">${esc(visibleName(r.name))}</span></span>
+      <div class="name" title="${esc(r.path)}">${fileArt(r)}<span class="file-label"><span class="ellipsis">${esc(visibleName(r.name))}</span></span>
       ${r.link!==null||r.broken?'<span class="badge-link '+(r.broken?'broken':'')+'">'+ic(r.broken?'alert':'link')+'</span>':''}${r.exclusive?'<span class="small">独占</span>':''}${r.locked?ic('lock'):''}</div>
       <div class="num" title="${r.dir?'':r.size+' bytes'}">${r.dir?'—':formatSize(r.size)}</div><div class="kind">${esc(kind(r))}</div>
       <div class="time" title="${esc(r.modified)}">${esc(state.pref.age?r.age:r.modified)}</div>
@@ -110,7 +113,7 @@ function drawList() {
       <div class="opt">${ib('rowmenu:'+r.id,'more','更多操作：'+r.name)}</div></div>`).join('');
     let empty='';
     if (!rows.length) {
-        const label=state.busy?'正在读取目录…':state.failed?'当前目录尚未核实':filtered()?'找不到匹配项':'未列出项目';
+        const label=state.busy?'正在读取目录…':state.failed?'当前目录尚未核实':filtered()?'找不到匹配项':state.dir===USER_ROOT?'暂无已核实的共享':'未列出项目';
         empty=`<div class="empty state-card">${fileArt({t:'folder'})}<h3>${label}</h3>${state.failed?'<p>'+esc(state.message)+'</p>'+nativeLink(state.dir):!state.busy&&filtered()?btn('clear','清除筛选'):''}</div>`;
     }
     el.files.innerHTML='<div class="rows" role="listbox" aria-multiselectable="true" aria-label="当前目录">'+hd+content+'</div>'+empty;
@@ -130,7 +133,7 @@ function describe(r) {
     return desc([['路径',r.path,'mono'],['类型',kind(r)],['大小',r.dir?'未计算':formatSize(r.size)+' · '+r.size+' 字节'],
         ['修改日期',r.modified],['所有者',r.owner],['权限',r.perm,'mono'],
         ['位置',r.locations.map(x=>x.name).join('、')||'未提供'],
-        ...(r.link!==null?[['链接目标',r.link,'mono']]:[]),
+        ...(r.link!==null?[['链接目标','File Station 不进入符号链接']]:[]),
         ...(r.exclusive?[['访问方式','独占共享，保留 /mnt/user 路径']]:[]),
         ...(r.locked?[['状态','包含锁定位置']]:[])]);
 }

@@ -7,12 +7,12 @@ const writing = kind => !['search','viewer'].includes(kind);
 function checkPlan(plan) {
     const {kind,rows,dir,target}=plan;
     insist(prepActions.has(kind)||selectOnly.has(kind),'plan','未识别的原生操作。');
-    insist(!state.failed && !state.busy && transferable(dir),'context','请先重新读取当前目录。');
+    insist(!state.failed && !state.busy && transferable(dir) && depthOK(dir) && dir!==USER_ROOT,'context','请先重新读取当前目录。');
     insist(rows.length<=LIMIT.handoff,'batch','一次最多核对 '+LIMIT.handoff+' 项，以确保原生确认窗口可显示全部来源。');
     insist(rows.every(r=>parentOf(r.path)===dir && !unsafe(r)),
         'identity','来源不在同一目录，或存在链接、锁定及位置不明确的项目。');
     if (writing(kind)) {
-        insist(state.access && !!group(dir),'disabled','仅允许已确认的普通共享或已挂载的盘内目录。');
+        insist(state.access && !!group(dir),'disabled','只允许在已确认的普通用户共享准备操作。');
     }
     if (['new','upload'].includes(kind)) insist(!rows.length,'scope','不能夹带文件选区。');
     else if(kind!=='search') insist(rows.length>0,'scope','请先选择文件。');
@@ -39,6 +39,9 @@ async function inspectPlan(plan,signal) {
         const names=new Set(to.rows.map(r=>compareName(r.name)));
         const conflicts=rows.filter(r=>names.has(compareName(r.name)));
         insist(!conflicts.length,'conflict','有 '+conflicts.length+' 个同名项目，已停止。请换目录或在原生页面单独核对。');
+    }
+    if(['search','copy','move','owner','perm','delete'].includes(kind)) {
+        await verifyScope((rows.length?rows:[{path:dir,dir:true}]).map(r=>[r.path,r.dir?'tree':'file']),signal);
     }
     await idleCheck(signal);
     passed('checks');
